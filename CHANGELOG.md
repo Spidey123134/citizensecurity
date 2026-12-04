@@ -1,9 +1,10 @@
 # Changelog
 
-## [0.7.3] · candidata
+## [0.7.3]
 
 - Integra el trabajo de sincronización del equipo con la base estable 0.7.2. El servicio autenticado guarda reportes en SQLite y permite consultarlos por folio entre dispositivos del mismo espacio.
 - La app pide revisar y confirmar cada copia. Las cuentas locales mantienen sus formularios, mapas, fotos e historial. Reintentar el mismo folio conserva una sola fila del servidor.
+- Agrega despliegue HTTPS en Cloudflare Workers y D1, con migración SQL y comandos para emitir o revocar códigos de acceso.
 - Android 0.7.3 con código 36. [Flujo de trabajo y configuración del servicio](server/README.md).
 
 ## [0.7.2] · 2026-11-27 · versión estable

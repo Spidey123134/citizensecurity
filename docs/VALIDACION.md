@@ -1,12 +1,16 @@
 # Validación y comprobaciones del proyecto
 
-## Candidata 0.7.3 · 4 de diciembre de 2026
+## Versión 0.7.3 · 4 de diciembre de 2026
 
 El cliente Android de la candidata guardó un reporte de prueba desde API 26 y lo consultó desde otro dispositivo virtual API 37. Los dos usaron códigos distintos del mismo espacio. El servicio HTTPS de laboratorio se cerró y volvió a abrir con la misma base. Recuperó los mismos campos, conservó una sola fila tras el reintento y ocultó el folio cuando se consultó con un código de otro espacio. El certificado temporal se agregó únicamente al proceso instrumentado.
 
 Pasaron ocho pruebas HTTP con SQLite persistente y 1466 JVM (216 dominio, 163 datos y 1087 app). Pasaron cuatro recorridos de interfaz en cada API (acceso y revisión de una copia con aislamiento entre cuentas). Build debug y release correctos, con cero errores y 26 avisos de lint. Se probó instalar la 0.7.3 encima de la 0.7.2 en el AVD API 26 con la misma firma académica.
 
-APK candidata Android 0.7.3/código 36, 56 100 385 bytes. SHA-256 `b811cb30e93c26586dfc06bb6da488e5823e2b1f7a791ce49e2dc12a089ba4c1`. Recibos locales en `.gradle/validacion/sincronizacion-073/`. La validación en un entorno de laboratorio antecede al alojamiento HTTPS del equipo.
+APK candidata Android 0.7.3/código 36, 56 100 385 bytes. SHA-256 `b811cb30e93c26586dfc06bb6da488e5823e2b1f7a791ce49e2dc12a089ba4c1`. Recibos locales en `.gradle/validacion/sincronizacion-073/`. La validación del servidor Python se realizó con HTTPS de laboratorio.
+
+Se verificó la APK académica de lanzamiento con la misma firma de 0.7.2 y sin el modo depurable. Android API 26 aceptó la actualización desde la APK publicada y abrió la pantalla inicial. Android 0.7.3/código 36, 51 710 919 bytes. SHA-256 `e91a51b8d34fdbaf087cf9f26f51f2ee4f3ed94df0b47c71cda995f7d9ed672e`.
+
+El Worker pasó tres pruebas con D1 local. Se verificaron el vencimiento y la revocación de códigos, el aislamiento entre espacios, la persistencia tras reiniciar y los reintentos concurrentes. Wrangler empaquetó el Worker, aplicó la migración SQL local y verificó la emisión y revocación de códigos. El alojamiento del equipo requiere una cuenta de Cloudflare con acceso a Workers Free y D1.
 
 ## Entrega acumulada 0.7.0 · 21 de octubre de 2026
 

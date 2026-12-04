@@ -21,3 +21,4 @@ service-account*.json
 *.db-wal
 *.zip
 *.pdf
+/.wrangler/

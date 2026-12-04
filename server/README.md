@@ -20,6 +20,38 @@ El servidor de pruebas escucha en `127.0.0.1:8765`. Desde un emulador de Android
 
 Para el despliegue, el archivo SQLite y su diario WAL deben estar en un volumen local persistente del servidor. El servicio usa una sola base por instalación. Usa un directorio privado, y aplica límites de conexiones y peticiones en el proxy HTTPS.
 
+## Alojamiento HTTPS en Cloudflare Workers y D1
+
+El equipo puede alojar la API en el plan Workers Free. D1 conserva las copias en una base SQL gestionada y `workers.dev` proporciona la URL HTTPS. Crea los recursos en una cuenta del equipo. Los límites del plan se publican en la [documentación de D1](https://developers.cloudflare.com/d1/platform/limits/).
+
+Desde `server/cloudflare` con Node.js y PowerShell 7:
+
+```powershell
+npm exec --yes --package=wrangler@4.171.0 -- wrangler login --scopes account:read user:read workers:write d1:write
+npm exec --yes --package=wrangler@4.171.0 -- wrangler d1 create citizensecurity-reportes
+```
+
+Copia `wrangler.jsonc` a `wrangler.deploy.json` y reemplaza el UUID de ejemplo de `database_id` por el de la nueva base. El archivo de despliegue se guarda fuera de Git mediante `.gitignore`. Si Cloudflare requiere registrar un subdominio gratuito `workers.dev`, usa el panel de la cuenta del equipo.
+
+```powershell
+npm exec --yes --package=wrangler@4.171.0 -- wrangler d1 migrations apply DB --remote --config wrangler.deploy.json
+npm exec --yes --package=wrangler@4.171.0 -- wrangler deploy --config wrangler.deploy.json
+
+$equipo = [guid]::NewGuid()
+$telefono1 = ./codigos.ps1 emitir -Espacio $equipo
+$telefono2 = ./codigos.ps1 emitir -Espacio $equipo
+```
+
+En la app usa la URL HTTPS que imprime Wrangler y el `Codigo` privado del dispositivo. Guarda los `Id` para poder revocarlos con `./codigos.ps1 revocar -Id <UUID>`. Reserva un espacio separado para los reportes sintéticos de la exposición. El servidor guarda un hash de cada código. El alcance del código es todo su espacio.
+
+Para probar el Worker y la persistencia de D1 localmente desde la raíz:
+
+```powershell
+npm install --prefix .gradle/d1-tests --no-audit --no-fund wrangler@4.171.0
+$env:NODE_PATH = (Resolve-Path .gradle/d1-tests/node_modules).Path
+node --test server/cloudflare/test_worker.mjs
+```
+
 ## Usar el servicio desde la app
 
 1. Inicia sesión con una cuenta local Android y abre **Reportes guardados**.
