@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.3] · candidata
+
+- Integra el trabajo de sincronización del equipo con la base estable 0.7.2. El servicio autenticado guarda reportes en SQLite y permite consultarlos por folio entre dispositivos del mismo espacio.
+- La app pide revisar y confirmar cada copia. Las cuentas locales mantienen sus formularios, mapas, fotos e historial. Reintentar el mismo folio conserva una sola fila del servidor.
+- Android 0.7.3 con código 36. [Flujo de trabajo y configuración del servicio](server/README.md).
+
 ## [0.7.2] · 2026-11-27 · versión estable
 
 - Lleva a la versión estable la interfaz en Jetpack Compose, el grafo de navegación y la organización de los filtros y el detalle de Reportes de la 0.7.1 rev. 2.

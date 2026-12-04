@@ -18,6 +18,7 @@ import com.example.citizensecurity.account.LocalReportWorkspace
 import com.example.citizensecurity.account.ReportWorkspace
 import com.example.citizensecurity.account.ReportWorkspaceActivity
 import com.example.citizensecurity.account.canInteract
+import com.example.citizensecurity.cloud.CloudReportsActivity
 import com.example.citizensecurity.evidence.ReportEvidenceExport
 import com.example.citizensecurity.evidence.ReportEvidenceState
 import com.example.citizensecurity.evidence.ReportEvidenceViewModel
@@ -54,6 +55,9 @@ class ReportsActivity : ReportWorkspaceActivity() {
                     onOpenMessage = { folio ->
                         startReportActivity(Intent(this, ReportMessageActivity::class.java).putExtra(EXTRA_FOLIO, folio))
                     },
+                    onOpenCloud = { folio ->
+                        startReportActivity(Intent(this, CloudReportsActivity::class.java).putExtra(EXTRA_FOLIO, folio))
+                    },
                     onOpenMap = { folio ->
                         startReportActivity(Intent(this, ReportsMapActivity::class.java).putExtra(EXTRA_FOLIO, folio))
                     },
@@ -74,8 +78,10 @@ internal fun ReportsRoute(
     onBack: () -> Unit,
     onOpenMessage: (String) -> Unit,
     onOpenMap: (String) -> Unit,
+    onOpenCloud: (String) -> Unit,
 ) {
-    ReportsRouteContent(workspace, initialFolio, rememberReportResolution(workspace), onBack, onOpenMessage, onOpenMap)
+    ReportsRouteContent(workspace, initialFolio, rememberReportResolution(workspace), onBack, onOpenMessage, onOpenMap,
+        onOpenCloud)
 }
 
 @Composable
@@ -86,6 +92,7 @@ private fun ReportsRouteContent(
     onBack: () -> Unit,
     onOpenMessage: (String) -> Unit,
     onOpenMap: (String) -> Unit,
+    onOpenCloud: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -118,6 +125,9 @@ private fun ReportsRouteContent(
                 }
             },
             onMessage = { folio -> if (workspace.canInteract(lifecycle)) onOpenMessage(folio) },
+            onCloudCopy = if (workspace.session.account != null) {
+                { folio -> if (workspace.canInteract(lifecycle)) onOpenCloud(folio) }
+            } else null,
             initialFolio = initialFolio,
             onClose = { if (workspace.canInteract(lifecycle)) onBack() },
             onMap = { folio -> if (workspace.canInteract(lifecycle)) onOpenMap(folio) },

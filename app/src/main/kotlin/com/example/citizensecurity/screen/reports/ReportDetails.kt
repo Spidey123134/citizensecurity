@@ -38,6 +38,7 @@ import java.time.ZoneId
 internal fun ReportDetail(report: Report, zone: ZoneId, onMap: (String) -> Unit, history: ReportHistoryViewModel?,
     evidence: ReportEvidenceViewModel?, onShareEvidence: (ReportEvidenceState.Ready, () -> Boolean) -> Unit,
     onMessage: ((String) -> Unit)?,
+    onCloudCopy: ((String) -> Unit)?,
     resolution: ReportResolutionViewModel?,
     isCurrent: () -> Boolean) {
     val context = LocalContext.current
@@ -69,6 +70,10 @@ internal fun ReportDetail(report: Report, zone: ZoneId, onMap: (String) -> Unit,
             if (onMessage != null) OutlinedButton(onClick = { if (isCurrent()) onMessage(report.id) },
                 modifier = Modifier.fillMaxWidth().testTag("report_detail_message")) {
                 Text("Preparar mensaje para un contacto")
+            }
+            if (onCloudCopy != null) OutlinedButton(onClick = { if (isCurrent()) onCloudCopy(report.id) },
+                modifier = Modifier.fillMaxWidth().testTag("report_detail_cloud_copy")) {
+                Text("Revisar copia en línea")
             }
             if (evidence != null) ReportEvidenceContent(report, zone, evidence, isCurrent, onShareEvidence)
             com.example.citizensecurity.report.ReportPhotoContent(report.photo, tagPrefix = "report_photo")

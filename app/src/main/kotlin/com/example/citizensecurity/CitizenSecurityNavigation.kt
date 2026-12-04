@@ -32,6 +32,7 @@ import com.example.citizensecurity.account.ReportWorkspace
 import com.example.citizensecurity.account.ReportWorkspaceActivityBinding
 import com.example.citizensecurity.administration.AdministrationSetupActivity
 import com.example.citizensecurity.alerts.ReportAlertsRoute
+import com.example.citizensecurity.cloud.CloudReportsActivity
 import com.example.citizensecurity.help.EmergencyAccessActivity
 import com.example.citizensecurity.help.HelpContactsRoute
 import com.example.citizensecurity.message.ReportMessageRoute
@@ -49,6 +50,7 @@ private object Route {
     const val Register = "registro"
     const val Home = "inicio"
     const val Reports = "reportes"
+    const val CloudReports = "reportes-en-linea"
     const val ReportsWithFolio = "reportes?folio={folio}"
     const val History = "actividad"
     const val Contacts = "contactos"
@@ -141,6 +143,7 @@ internal fun CitizenSecurityNavigation(
                     workspace = workspace,
                     onReport = { open { nav.openActivity(Route.Draft, session) } },
                     onReports = { open { nav.navigate(Route.Reports) } },
+                    onCloudReports = { open { nav.openActivity(Route.CloudReports, session) } },
                     onMap = { open { nav.openActivity(Route.Map, session) } },
                     onActivity = { open { nav.navigate(Route.History) } },
                     onContacts = { open { nav.navigate(Route.Contacts) } },
@@ -167,6 +170,7 @@ internal fun CitizenSecurityNavigation(
                     onBack = { nav.popBackStack() },
                     onOpenMessage = { nav.navigate("${Route.Message}/${Uri.encode(it)}") },
                     onOpenMap = { nav.openActivity(Route.Map, session, it) },
+                    onOpenCloud = { nav.openActivity(Route.CloudReports, session, it) },
                 )
             }
         }
@@ -204,6 +208,7 @@ internal fun CitizenSecurityNavigation(
 
         activity(Route.Draft) { activityClass = ReportDraftActivity::class }
         activity(Route.Map) { activityClass = ReportsMapActivity::class }
+        activity(Route.CloudReports) { activityClass = CloudReportsActivity::class }
         activity(Route.Administration) { activityClass = AdministrationSetupActivity::class }
         activity(Route.Emergency) { activityClass = EmergencyAccessActivity::class }
     }

@@ -43,6 +43,7 @@ internal fun HomeScreen(
     workspace: ReportWorkspace,
     onReport: () -> Unit,
     onReports: () -> Unit,
+    onCloudReports: () -> Unit,
     onMap: () -> Unit,
     onActivity: () -> Unit,
     onContacts: () -> Unit,
@@ -115,6 +116,7 @@ internal fun HomeScreen(
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 HomeAction(R.string.home_list_heading, "tools_reports", onReports)
+                if (account != null) HomeAction(R.string.home_cloud_reports, "home_cloud_reports", onCloudReports)
                 HomeAction(R.string.home_map_heading, "tools_reports_map", onMap)
                 HomeAction(R.string.home_activity, "home_activity", onActivity)
                 HomeAction(R.string.home_help, "home_help", onContacts)

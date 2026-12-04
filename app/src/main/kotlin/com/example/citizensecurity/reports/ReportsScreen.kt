@@ -77,6 +77,7 @@ fun ReportsScreen(
     evidence: ReportEvidenceViewModel? = null,
     onShareEvidence: (ReportEvidenceState.Ready, () -> Boolean) -> Unit = { _, _ -> },
     onMessage: ((String) -> Unit)? = null,
+    onCloudCopy: ((String) -> Unit)? = null,
     resolution: ReportResolutionViewModel? = null,
 ) {
     val queryState by query.state.collectAsStateWithLifecycle()
@@ -219,9 +220,12 @@ fun ReportsScreen(
                 when (val state = queryState) {
                     is ReportQueryState.Found -> {
                         if (state.report.id == detailFolio) {
-                            item { ReportDetail(state.report, searchZone, onMap, history, evidence, onShareEvidence, onMessage, resolution) {
-                                detailFolio == state.report.id && query.state.value === state
-                            } }
+                            item {
+                                ReportDetail(state.report, searchZone, onMap, history, evidence, onShareEvidence, onMessage,
+                                    onCloudCopy, resolution) {
+                                    detailFolio == state.report.id && query.state.value === state
+                                }
+                            }
                         } else {
                             item { LoadingNotice() }
                         }

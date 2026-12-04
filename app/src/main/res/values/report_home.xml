@@ -22,6 +22,7 @@
     <string name="home_map_heading">Mapa de reportes</string>
     <string name="home_map_description">Elige una zona del mapa y consulta los incidentes guardados que aparecen en ella.</string>
     <string name="home_map_button">Abrir mapa</string>
+    <string name="home_cloud_reports">Reportes en línea</string>
     <string name="home_local_notice">Los reportes se conservan en este teléfono. No se envían a autoridades ni avisan a servicios de emergencia.</string>
     <string name="home_back">Volver al acceso</string>
 </resources>

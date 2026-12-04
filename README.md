@@ -1,5 +1,11 @@
 # CITIZENSECURITY
 
+## Candidata 0.7.3 · Reportes en línea
+
+Android 0.7.3, código 36. Con una cuenta local, abre **Reportes guardados**, elige un reporte y toca **Revisar copia en línea**. La app muestra la copia antes de enviarla. Desde otro dispositivo, entra en **Reportes en línea** y consulta ese folio con el código del mismo espacio.
+
+El servidor guarda el folio y los datos revisados en SQLite. Repetir la misma solicitud conserva una sola copia. El espacio se determina mediante el código de acceso y los reportes de otro espacio quedan aislados. La foto y el historial permanecen en el dispositivo. Para usar la función fuera de las pruebas se necesita alojar el servicio con HTTPS y emitir códigos propios. [Configuración y pruebas del servidor](server/README.md).
+
 **0.7.2 · versión estable · código Android 35.** Integra la interfaz Compose, Navigation Compose y la organización de filtros y detalle de Reportes que se validaron en la 0.7.1 rev. 2. [Descargas de 0.7.2](https://github.com/Spidey123134/citizensecurity/releases/tag/v0.7.2) · [Abrir en Android Studio y mostrar en clase](docs/PROBAR_0_7_1.md).
 
 **0.7.1 rev. 2 · versión preliminar.** Usa la interfaz y la navegación de 0.7.1 y pone los filtros y el detalle de Reportes en `screen/reports`. La APK lleva la firma académica que permite actualizar desde la 0.7.0 oficial. [Cambios y verificación](docs/REVISION_0_7_1_2.md) · [Descargas](https://github.com/Spidey123134/citizensecurity/releases/tag/v0.7.1-rev.2).
