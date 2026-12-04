@@ -108,70 +108,74 @@ class SqliteReportRepository(
 
     override suspend fun create(draft: NewReport): Report = createOnce(UUID.randomUUID().toString(), draft)
 
-    override suspend fun createOnce(requestId: String, draft: NewReport): Report = withOpenRepository {
-        require(runCatching { UUID.fromString(requestId).toString() == requestId }.getOrDefault(false)) {
-            "La solicitud necesita un UUID completo y canónico."
-        }
-        val normalized = draft.copy(
-            description = draft.description.trim(),
-            location = draft.location.copy(
-                reference = draft.location.reference.trim(),
-                latitude = draft.location.latitude.canonicalizeZero(),
-                longitude = draft.location.longitude.canonicalizeZero(),
-            ),
-        )
-        // Recuperar un resultado anterior es lectura: no requiere otra captura GPS. Una base
-        // todavía inexistente no se abre aquí; se conserva el rechazo del primer guard sin archivo.
-        if (databaseWasOpened || databaseFile?.exists() == true) {
-            findStoredReport(databaseForRead(), requestId)?.let { existing ->
-                ensureActive()
-                return@withOpenRepository resolveExisting(existing, normalized)
+    override suspend fun createOnce(requestId: String, draft: NewReport): Report {
+        val report = withOpenRepository {
+            require(runCatching { UUID.fromString(requestId).toString() == requestId }.getOrDefault(false)) {
+                "La solicitud necesita un UUID completo y canónico."
             }
-        }
-        val createdAt = clock.instant()
-        val errors = validator.validate(normalized, createdAt)
-        if (!errors.isValid) throw InvalidReportException(errors)
+            val normalized = draft.copy(
+                description = draft.description.trim(),
+                location = draft.location.copy(
+                    reference = draft.location.reference.trim(),
+                    latitude = draft.location.latitude.canonicalizeZero(),
+                    longitude = draft.location.longitude.canonicalizeZero(),
+                ),
+            )
+            // Recuperar un resultado anterior es lectura: no requiere otra captura GPS. Una base
+            // todavía inexistente no se abre aquí; se conserva el rechazo del primer guard sin archivo.
+            if (databaseWasOpened || databaseFile?.exists() == true) {
+                findStoredReport(databaseForRead(), requestId)?.let { existing ->
+                    ensureActive()
+                    return@withOpenRepository resolveExisting(existing, normalized)
+                }
+            }
+            val createdAt = clock.instant()
+            val errors = validator.validate(normalized, createdAt)
+            if (!errors.isValid) throw InvalidReportException(errors)
 
-        val report = Report(
-            id = requestId,
-            type = normalized.type,
-            priority = normalized.priority,
-            description = normalized.description,
-            occurredAt = normalized.occurredAt,
-            location = normalized.location,
-            createdAt = createdAt,
-            status = ReportStatus.REPORTED,
-            photo = normalized.photo,
-        )
-        ensureActive()
-        createGuard(normalized)
-        ensureActive()
-        val database = databaseForWrite()
-        ensureActive()
-        createGuard(normalized)
-        ensureActive()
-        database.beginTransaction()
-        try {
-            // Otra instancia pudo insertar entre la primera lectura y adquirir la transacción.
-            // El bloqueo SQLite y la clave primaria hacen única la escritura también en ese caso.
-            findStoredReport(database, requestId)?.let { existing ->
-                ensureActive()
-                return@withOpenRepository resolveExisting(existing, normalized)
-            }
-            if (hasResolutionOperation(database, requestId) || hasHistoryOperation(database, requestId)) {
-                throw ReportRequestConflictException(requestId)
-            }
-            database.insertOrThrow(TABLE, null, report.toValues())
-            insertHistoryEvent(database, report.id, ReportStatusEvent(report.id, 1L,
-                ReportStatusEventKind.CREATED, null, report.status, report.createdAt, authorAccountId))
+            val report = Report(
+                id = requestId,
+                type = normalized.type,
+                priority = normalized.priority,
+                description = normalized.description,
+                occurredAt = normalized.occurredAt,
+                location = normalized.location,
+                createdAt = createdAt,
+                status = ReportStatus.REPORTED,
+                photo = normalized.photo,
+            )
             ensureActive()
             createGuard(normalized)
             ensureActive()
-            database.setTransactionSuccessful()
-        } finally {
-            database.endTransaction()
+            val database = databaseForWrite()
+            ensureActive()
+            createGuard(normalized)
+            ensureActive()
+            database.beginTransaction()
+            try {
+                // Otra instancia pudo insertar entre la primera lectura y adquirir la transacción.
+                // El bloqueo SQLite y la clave primaria hacen única la escritura también en ese caso.
+                findStoredReport(database, requestId)?.let { existing ->
+                    ensureActive()
+                    return@withOpenRepository resolveExisting(existing, normalized)
+                }
+                if (hasResolutionOperation(database, requestId) || hasHistoryOperation(database, requestId)) {
+                    throw ReportRequestConflictException(requestId)
+                }
+                database.insertOrThrow(TABLE, null, report.toValues())
+                insertHistoryEvent(database, report.id, ReportStatusEvent(report.id, 1L,
+                    ReportStatusEventKind.CREATED, null, report.status, report.createdAt, authorAccountId))
+                ensureActive()
+                createGuard(normalized)
+                ensureActive()
+                database.setTransactionSuccessful()
+            } finally {
+                database.endTransaction()
+            }
+            report
         }
-        report
+        try { CloudReportSync.publishReport(report) } catch (_: Exception) {}
+        return report
     }
 
     override suspend fun findById(id: String): Report? = withOpenRepository {
@@ -620,55 +624,61 @@ class SqliteReportRepository(
         }
     }
 
-    override suspend fun queryMarkers(query: ReportMapQuery): ReportMapPage = withOpenRepository {
-        val selection = mapSelection(query)
-        ensureActive()
-        val database = databaseForRead()
-        ensureActive()
-        database.query(
-            TABLE,
-            MAP_PROJECTION,
-            selection.selection,
-            selection.arguments.toTypedArray(),
-            null,
-            null,
-            "created_at_seconds DESC, created_at_nanos DESC, id DESC",
-            (query.limit + 1).toString(),
-        ).use { cursor ->
-            val markers = buildList {
-                while (cursor.moveToNext()) {
-                    ensureActive()
-                    add(cursor.toMapMarker())
-                }
-            }
+    override suspend fun queryMarkers(query: ReportMapQuery): ReportMapPage {
+        try { CloudReportSync.syncRemoteToLocal(this) } catch (_: Exception) {}
+        return withOpenRepository {
+            val selection = mapSelection(query)
             ensureActive()
-            ReportMapPage(markers.take(query.limit), hasMore = markers.size > query.limit)
+            val database = databaseForRead()
+            ensureActive()
+            database.query(
+                TABLE,
+                MAP_PROJECTION,
+                selection.selection,
+                selection.arguments.toTypedArray(),
+                null,
+                null,
+                "created_at_seconds DESC, created_at_nanos DESC, id DESC",
+                (query.limit + 1).toString(),
+            ).use { cursor ->
+                val markers = buildList {
+                    while (cursor.moveToNext()) {
+                        ensureActive()
+                        add(cursor.toMapMarker())
+                    }
+                }
+                ensureActive()
+                ReportMapPage(markers.take(query.limit), hasMore = markers.size > query.limit)
+            }
         }
     }
 
-    override suspend fun listPage(query: ReportListPageQuery): ReportListPage = withOpenRepository {
-        val selection = listPageSelection(query)
-        ensureActive()
-        val database = databaseForRead()
-        ensureActive()
-        database.query(
-            TABLE,
-            PROJECTION,
-            selection.selection,
-            selection.arguments.toTypedArray(),
-            null,
-            null,
-            REPORT_LIST_PAGE_ORDER,
-            (query.limit + 1).toString(),
-        ).use { cursor ->
-            val reports = buildList {
-                while (cursor.moveToNext()) {
-                    ensureActive()
-                    add(cursor.toReport())
-                }
-            }
+    override suspend fun listPage(query: ReportListPageQuery): ReportListPage {
+        try { CloudReportSync.syncRemoteToLocal(this) } catch (_: Exception) {}
+        return withOpenRepository {
+            val selection = listPageSelection(query)
             ensureActive()
-            ReportListPage(reports.take(query.limit), hasMore = reports.size > query.limit)
+            val database = databaseForRead()
+            ensureActive()
+            database.query(
+                TABLE,
+                PROJECTION,
+                selection.selection,
+                selection.arguments.toTypedArray(),
+                null,
+                null,
+                REPORT_LIST_PAGE_ORDER,
+                (query.limit + 1).toString(),
+            ).use { cursor ->
+                val reports = buildList {
+                    while (cursor.moveToNext()) {
+                        ensureActive()
+                        add(cursor.toReport())
+                    }
+                }
+                ensureActive()
+                ReportListPage(reports.take(query.limit), hasMore = reports.size > query.limit)
+            }
         }
     }
 
