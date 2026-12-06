@@ -2,6 +2,8 @@
 
 ## 0.7.3 · Reportes en línea
 
+[Proyectar la app por USB y crear una cuenta de prueba](demo/proyeccion/README.md).
+
 Android 0.7.3, código 36. Con una cuenta local, abre **Reportes guardados**, elige un reporte y toca **Revisar copia en línea**. La app muestra la copia antes de enviarla. Desde otro dispositivo, entra en **Reportes en línea** y consulta ese folio con el código del mismo espacio.
 
 El servidor guarda el folio y los datos revisados en SQLite. Repetir la misma solicitud conserva una sola copia. El espacio se determina mediante el código de acceso y los reportes de otro espacio quedan aislados. La foto y el historial permanecen en el dispositivo. Para sincronizar entre teléfonos, configura un servidor HTTPS y emite códigos por dispositivo. El repositorio incluye el servicio Python con SQLite y una opción para alojarlo en Cloudflare Workers Free con D1. [Configuración y pruebas del servidor](server/README.md).
