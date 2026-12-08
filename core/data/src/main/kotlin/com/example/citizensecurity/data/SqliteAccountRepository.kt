@@ -89,6 +89,12 @@ class SqliteAccountRepository internal constructor(
         if (matches) stored?.account else null
     }
 
+    override suspend fun findByIdentity(identity: LocalAccount): LocalAccount? = withRepository {
+        if (!databaseWasOpened && databaseFile?.exists() != true) return@withRepository null
+        val stored = findAccount(databaseForRead(), identity.username)
+        stored?.account?.takeIf { it == identity }
+    }
+
     private fun validatedUsername(username: String, password: String): String {
         val errors = AccountCredentialsValidator.validate(username, password)
         if (!errors.isValid) throw AccountValidationException(errors)

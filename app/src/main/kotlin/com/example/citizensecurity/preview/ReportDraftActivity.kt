@@ -61,6 +61,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.maplibre.android.camera.CameraUpdateFactory
+import com.example.citizensecurity.maps.texcocoMapCenter
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
@@ -878,7 +879,7 @@ class ReportDraftActivity : ReportWorkspaceActivity() {
             val latitude = original.latitude
             val longitude = original.longitude
             val center = if (latitude != null && longitude != null) LatLng(latitude, longitude)
-                else LatLng(19.4326, -99.1332)
+                else texcocoMapCenter()
             current.moveCamera(CameraUpdateFactory.newLatLngZoom(center, 14.0))
             loadStyle(view)
         }

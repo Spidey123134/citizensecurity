@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.citizensecurity.R
+import com.example.citizensecurity.account.BiometricEnrollment
 import com.example.citizensecurity.account.ReportWorkspace
 import com.example.citizensecurity.tutorial.GuidedTourButton
 import com.example.citizensecurity.tutorial.TourTopic
@@ -50,6 +51,7 @@ internal fun HomeScreen(
     onImmediateHelp: () -> Unit,
     onAdministration: () -> Unit,
     onClose: () -> Unit,
+    isCurrentSession: () -> Boolean,
 ) {
     val model: ReportHomeViewModel = viewModel(factory = ReportHomeViewModel.factory(
         workspace.submissionJournal, workspace.checkpointJournal,
@@ -126,6 +128,7 @@ internal fun HomeScreen(
                 }
             }
             Text(stringResource(R.string.home_local_notice), style = MaterialTheme.typography.bodySmall)
+            if (account != null) BiometricEnrollment(account, isCurrentSession)
             TextButton(onClick = onClose, modifier = Modifier.align(Alignment.CenterHorizontally).testTag("tools_back")) {
                 Text(stringResource(if (account == null) R.string.home_back else R.string.account_sign_out))
             }

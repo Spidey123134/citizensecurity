@@ -149,6 +149,9 @@ internal fun CitizenSecurityNavigation(
                     onContacts = { open { nav.navigate(Route.Contacts) } },
                     onImmediateHelp = { open { nav.openActivity(Route.Emergency, session) } },
                     onAdministration = { open { nav.openActivity(Route.Administration, session) } },
+                    isCurrentSession = {
+                        nav.currentBackStackEntry == entry && app.accountSession.isCurrent(workspace.session)
+                    },
                     onClose = {
                         if (nav.currentBackStackEntry == entry && app.accountSession.signOutIfCurrent(session)) {
                             bindSession()

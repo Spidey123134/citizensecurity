@@ -58,6 +58,19 @@ class SqliteAccountRepositoryTest {
         }
     }
 
+    @Test fun identidadBiometricaResuelveSoloElMismoUsuarioYUuidSinEscribir() = runBlocking {
+        withFixture { name ->
+            val account = SqliteAccountRepository(context, name).use { it.register("ana", password) }
+            val before = snapshot(name)
+            SqliteAccountRepository(context, name).use { repository ->
+                assertEquals(account, repository.findByIdentity(account))
+                assertNull(repository.findByIdentity(account.copy(id = UUID.randomUUID().toString())))
+                assertNull(repository.findByIdentity(account.copy(username = "otra_cuenta")))
+            }
+            assertEquals(before, snapshot(name))
+        }
+    }
+
     @Test fun duplicadoConMayusculasNoSustituyeIdentidadNiContrasena() = runBlocking {
         withFixture { name ->
             SqliteAccountRepository(context, name).use { repository ->

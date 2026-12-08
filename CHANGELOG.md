@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0]
+
+- El mapa de reportes y el selector de ubicación abren en Texcoco cuando no hay otro punto inicial.
+- El detalle muestra **Compartir reporte en línea** junto al folio. El modo académico explica cómo usar una cuenta local para compartir sus propios reportes.
+- El acceso optativo usa huella o rostro de clase 3 de Android y recupera la cuenta local vinculada.
+- La interfaz se mantiene en Jetpack Compose. Android 0.8.0, código 38.
+
 ## [0.7.3]
 
 - Integra el trabajo de sincronización del equipo con la base estable 0.7.2. El servicio autenticado guarda reportes en SQLite y permite consultarlos por folio entre dispositivos del mismo espacio.
@@ -16,8 +23,6 @@
 
 - Conserva el `NavHost` y las pantallas Compose de 0.7.1. Separa los filtros, las etiquetas y el detalle de Reportes en `screen/reports`.
 - Usa código Android 34 y conserva la firma académica de 0.7.0. Se comprobó la actualización real con datos de prueba. [Alcance y verificación](docs/REVISION_0_7_1_2.md).
-
-## [Unreleased]
 
 ## [0.7.1] — 2026-11-26 · versión preliminar
 

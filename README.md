@@ -1,5 +1,13 @@
 # CITIZENSECURITY
 
+## 0.8.0 · Cuenta, mapa y reportes en línea
+
+La app usa Jetpack Compose. El mapa abre en Texcoco cuando se inicia una consulta nueva o se elige el lugar de un incidente sin un punto guardado.
+
+Entra con una cuenta local, abre un reporte de esa cuenta y toca **Compartir reporte en línea** junto al folio. Revisa los datos, introduce la URL HTTPS y el código de tu dispositivo, y confirma el envío. En el segundo teléfono, abre **Reportes en línea** y consulta el folio con su propio código del mismo espacio. Consulta la [configuración del servicio](server/README.md).
+
+Activa el acceso por huella o rostro compatible desde Inicio. El diálogo de Android vincula la biometría a una cuenta local por instalación. Puedes seguir usando la contraseña de la cuenta.
+
 ## 0.7.3 · Reportes en línea
 
 Android 0.7.3, código 36. Con una cuenta local, abre **Reportes guardados**, elige un reporte y toca **Revisar copia en línea**. La app muestra la copia antes de enviarla. Desde otro dispositivo, entra en **Reportes en línea** y consulta ese folio con el código del mismo espacio.

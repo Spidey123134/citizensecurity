@@ -18,6 +18,9 @@ data class LocalAccount(val id: String, val username: String) {
 interface AccountRepository {
     suspend fun register(username: String, password: String): LocalAccount
     suspend fun authenticate(username: String, password: String): LocalAccount?
+
+    /** Resolves an identity already proven by another local authentication mechanism. */
+    suspend fun findByIdentity(identity: LocalAccount): LocalAccount? = null
 }
 
 enum class AccountField { USERNAME, PASSWORD }

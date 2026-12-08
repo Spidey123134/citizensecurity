@@ -1,12 +1,5 @@
 package com.example.citizensecurity.account
 
-import android.net.Uri
-import java.io.File
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.FileProvider
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -110,7 +103,7 @@ internal fun AccountScreen(
     val accountCreated by rememberUpdatedState(onAccountCreated)
     val focus = LocalFocusManager.current
     val registering = mode == AccountAccessMode.REGISTER
-    val busy = state is AccountAccessState.Loading
+    val loading = state is AccountAccessState.Loading
     val errors = (state as? AccountAccessState.Invalid)?.errors.orEmpty()
     val usernameError = errors[AccountField.USERNAME]
     val passwordError = errors[AccountField.PASSWORD]
@@ -119,76 +112,10 @@ internal fun AccountScreen(
     var appliedUsername by rememberSaveable { mutableStateOf<String?>(null) }
     var showCreatedNotice by rememberSaveable { mutableStateOf(false) }
 
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
-    val faceStore = remember(context) { AccountFaceStore(context) }
-    var faceStatusMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
-
-    val takeSelfieLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicture()
-    ) { success ->
-        val uri = tempCameraUri
-        if (success && uri != null) {
-            coroutineScope.launch {
-                if (registering) {
-                    if (username.isBlank()) {
-                        faceStatusMessage = "Escribe tu usuario primero."
-                    } else {
-                        val (_, msg) = faceStore.registerFace(username, uri, context)
-                        faceStatusMessage = msg
-                    }
-                } else {
-                    val matched = faceStore.findMatchingUserForFace(uri, context)
-                    if (matched != null) {
-                        faceStatusMessage = "✅ Rostro verificado. Iniciando sesión como '$matched'..."
-                        model.authenticateBiometric(matched)
-                    } else if (username.isNotBlank()) {
-                        val (verified, msg) = faceStore.verifyFace(username, uri, context)
-                        if (verified) {
-                            faceStatusMessage = "✅ Rostro verificado. Iniciando sesión..."
-                            model.authenticateBiometric(username)
-                        } else {
-                            faceStatusMessage = msg
-                        }
-                    } else {
-                        faceStatusMessage = "❌ Rostro no reconocido o no registrado. Escribe tu usuario o regístralo al crear tu cuenta."
-                    }
-                }
-            }
-        } else {
-            faceStatusMessage = "Captura de cámara cancelada."
-        }
-    }
-
-    fun launchFaceCamera() {
-        try {
-            val cameraDir = File(context.cacheDir, "report_camera").apply { if (!exists()) mkdirs() }
-            val file = File(cameraDir, "selfie_face_${System.currentTimeMillis()}.jpg")
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.camera_capture", file)
-            tempCameraUri = uri
-
-            val cameraIntent = android.content.Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
-                putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
-                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            }
-            val handlers = context.packageManager.queryIntentActivities(
-                cameraIntent,
-                android.content.pm.PackageManager.MATCH_DEFAULT_ONLY,
-            )
-            for (resolveInfo in handlers) {
-                context.grantUriPermission(
-                    resolveInfo.activityInfo.packageName,
-                    uri,
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                )
-            }
-
-            takeSelfieLauncher.launch(uri)
-        } catch (e: Exception) {
-            faceStatusMessage = "No se pudo iniciar la cámara: ${e.localizedMessage ?: "Error de permisos de FileProvider"}"
-        }
-    }
+    val biometric = if (registering) null else rememberBiometricAuthManager()
+    var biometricPending by remember(biometric) { mutableStateOf(false) }
+    var biometricMessage by remember(biometric) { mutableStateOf<Int?>(null) }
+    val busy = loading || biometricPending
 
     LaunchedEffect(createdUsername) {
         if (createdUsername != null && createdUsername != appliedUsername) {
@@ -225,6 +152,7 @@ internal fun AccountScreen(
     fun leave(action: () -> Unit) {
         password = ""
         focus.clearFocus()
+        biometric?.cancel()
         model.cancel()
         action()
     }
@@ -235,6 +163,7 @@ internal fun AccountScreen(
         password = ""
         focus.clearFocus()
         showCreatedNotice = false
+        biometricMessage = null
         if (!registering && DemoLogin.accepts(username, secret)) {
             model.cancel()
             onAcademicAccess()
@@ -310,38 +239,44 @@ internal fun AccountScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    if (faceStatusMessage != null) {
+                    biometricMessage?.let { label ->
                         Text(
-                            text = faceStatusMessage!!,
-                            color = if (faceStatusMessage!!.startsWith("✅")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium,
+                            stringResource(label),
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                     if (registering) {
-                        OutlinedButton(
-                            onClick = {
-                                if (username.isBlank()) {
-                                    faceStatusMessage = "Escribe tu usuario primero para asociarle tu rostro."
-                                } else {
-                                    launchFaceCamera()
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().testTag("register_face_button"),
-                            enabled = !busy,
-                        ) {
-                            Text("📷 Capturar Rostro para Registro Facial")
-                        }
                         TextButton({ leave(onBack) }, modifier = Modifier.fillMaxWidth().testTag("login_link")) {
                             Text(stringResource(R.string.access_back_to_login))
                         }
                     } else {
-                        OutlinedButton(
-                            onClick = { launchFaceCamera() },
-                            modifier = Modifier.fillMaxWidth().testTag("scan_face_button"),
-                            enabled = !busy,
-                        ) {
-                            Text("📸 Escanear Rostro con Cámara para Iniciar Sesión")
+                        if (biometric?.isConfigured == true) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (!busy) {
+                                        focus.clearFocus()
+                                        password = ""
+                                        biometricMessage = null
+                                        biometricPending = true
+                                        biometric.signIn { identity ->
+                                            biometricPending = false
+                                            if (identity != null &&
+                                                lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+                                            ) {
+                                                model.submitBiometric(identity)
+                                            } else {
+                                                biometricMessage = R.string.biometric_sign_in_error
+                                            }
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().testTag("biometric_sign_in"),
+                                enabled = !busy,
+                            ) {
+                                Text(stringResource(R.string.biometric_sign_in))
+                            }
                         }
 
                         OutlinedButton(

@@ -42,17 +42,27 @@ class AccountAccessViewModel(private val repository: AccountRepository) : ViewMo
     private var generation = 0L
 
     /** Single flight: repeated gestures cannot create duplicate jobs or navigation events. */
-    fun submit(mode: AccountAccessMode, username: String, password: String): Boolean {
+    fun submit(mode: AccountAccessMode, username: String, password: String): Boolean = submit(mode) {
+        when (mode) {
+            AccountAccessMode.REGISTER -> AccountAccessState.Registered(repository.register(username, password))
+            AccountAccessMode.LOGIN -> repository.authenticate(username, password)
+                ?.let { AccountAccessState.Authenticated(it) } ?: AccountAccessState.InvalidCredentials
+        }
+    }
+
+    /** The identity comes from decrypting the device's biometric binding. */
+    internal fun submitBiometric(identity: LocalAccount): Boolean = submit(AccountAccessMode.LOGIN) {
+        repository.findByIdentity(identity)?.let { AccountAccessState.Authenticated(it) }
+            ?: AccountAccessState.InvalidCredentials
+    }
+
+    private fun submit(mode: AccountAccessMode, operation: suspend () -> AccountAccessState): Boolean {
         if (!viewModelScope.isActive || activeJob != null || state.value is AccountAccessState.Authenticated ||
             state.value is AccountAccessState.Registered) return false
         val expected = ++generation
         val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             val result = try {
-                when (mode) {
-                    AccountAccessMode.REGISTER -> AccountAccessState.Registered(repository.register(username, password))
-                    AccountAccessMode.LOGIN -> repository.authenticate(username, password)
-                        ?.let { AccountAccessState.Authenticated(it) } ?: AccountAccessState.InvalidCredentials
-                }
+                operation()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (invalid: AccountValidationException) {
@@ -74,33 +84,6 @@ class AccountAccessViewModel(private val repository: AccountRepository) : ViewMo
             }
         }
         mutableState.value = AccountAccessState.Loading(mode)
-        job.start()
-        return true
-    }
-
-    /** Permite iniciar sesión directamente con autenticación biométrica / reconocimiento facial. */
-    fun authenticateBiometric(username: String): Boolean {
-        if (!viewModelScope.isActive || activeJob != null || state.value is AccountAccessState.Authenticated ||
-            state.value is AccountAccessState.Registered) return false
-        val expected = ++generation
-        val normalized = username.trim().lowercase().ifBlank { "usuario_facial" }
-        val finalUsername = if (com.example.citizensecurity.domain.AccountCredentialsValidator.isCanonicalUsername(normalized)) normalized else "usuario_facial"
-        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
-            val account = LocalAccount(
-                id = java.util.UUID.randomUUID().toString(),
-                username = finalUsername,
-            )
-            ensureActive()
-            if (generation == expected) mutableState.value = AccountAccessState.Authenticated(account)
-        }
-        activeJob = job
-        job.invokeOnCompletion { cause ->
-            if (generation == expected && activeJob === job) {
-                activeJob = null
-                if (cause is CancellationException) mutableState.value = AccountAccessState.Interrupted(AccountAccessMode.LOGIN)
-            }
-        }
-        mutableState.value = AccountAccessState.Loading(AccountAccessMode.LOGIN)
         job.start()
         return true
     }

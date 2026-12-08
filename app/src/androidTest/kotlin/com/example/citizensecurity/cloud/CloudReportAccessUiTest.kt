@@ -87,6 +87,31 @@ class CloudReportAccessUiTest {
         }
     }
 
+
+    @Test fun academicReportExplainsHowToShareAndOffersNoPublishAction() {
+        val fix = fixtureRule.fixture.publishFreshFix()
+        val workspace = app.openReportWorkspace(app.accountSession.capture())
+        val report = try {
+            runBlocking {
+                workspace.repository.create(NewReport(
+                    IncidentType.RISK, Priority.MEDIUM, "Descripción de prueba del espacio académico.",
+                    Instant.now().minusSeconds(30),
+                    ReportLocation("Frente a la biblioteca escolar", fix.latitude, fix.longitude),
+                ))
+            }
+        } finally {
+            workspace.close()
+        }
+        ActivityScenario.launch<ReportsActivity>(scopedIntent(ReportsActivity::class.java, report.id)).use {
+            ui.waitUntil(10_000) {
+                ui.onAllNodesWithTag("report_detail_cloud_account_hint").fetchSemanticsNodes().isNotEmpty()
+            }
+            ui.onNodeWithTag("report_detail_cloud_account_hint")
+                .assertTextContains("entra con una cuenta local", substring = true)
+            ui.onNodeWithTag("report_detail_cloud_copy").assertDoesNotExist()
+        }
+    }
+
     private fun awaitText(value: String) = ui.waitUntil(10_000) {
         ui.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty()
     }

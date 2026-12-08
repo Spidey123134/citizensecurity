@@ -61,6 +61,21 @@ internal fun ReportDetail(report: Report, zone: ZoneId, onMap: (String) -> Unit,
                 modifier = Modifier.testTag("report_copy_folio"),
             ) { Text("Copiar folio") }
             if (copied) Text("Folio copiado.", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            if (onCloudCopy != null) {
+                OutlinedButton(
+                    onClick = { if (isCurrent()) onCloudCopy(report.id) },
+                    modifier = Modifier.fillMaxWidth().testTag("report_detail_cloud_copy"),
+                ) {
+                    Text("Compartir reporte en línea")
+                }
+            } else {
+                Text(
+                    "El modo académico guarda tus reportes en este teléfono. Para compartir en línea, " +
+                        "entra con una cuenta local y abre un reporte de esa cuenta.",
+                    modifier = Modifier.testTag("report_detail_cloud_account_hint"),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             DetailField("Tipo de incidente", typeLabel(report.type))
             DetailField("Prioridad", priorityLabel(report.priority))
             DetailField("Estado local", statusLabel(report.status))
@@ -70,10 +85,6 @@ internal fun ReportDetail(report: Report, zone: ZoneId, onMap: (String) -> Unit,
             if (onMessage != null) OutlinedButton(onClick = { if (isCurrent()) onMessage(report.id) },
                 modifier = Modifier.fillMaxWidth().testTag("report_detail_message")) {
                 Text("Preparar mensaje para un contacto")
-            }
-            if (onCloudCopy != null) OutlinedButton(onClick = { if (isCurrent()) onCloudCopy(report.id) },
-                modifier = Modifier.fillMaxWidth().testTag("report_detail_cloud_copy")) {
-                Text("Revisar copia en línea")
             }
             if (evidence != null) ReportEvidenceContent(report, zone, evidence, isCurrent, onShareEvidence)
             com.example.citizensecurity.report.ReportPhotoContent(report.photo, tagPrefix = "report_photo")

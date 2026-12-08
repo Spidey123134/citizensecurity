@@ -3,4 +3,15 @@
     <string name="home_activity_description">Consulta los guardados y cambios de estado registrados en este teléfono.</string>
     <string name="tools_photo_label">Fotografía</string>
     <string name="app_name">CITIZENSECURITY</string>
+    <string name="biometric_activate">Activar acceso biométrico</string>
+    <string name="biometric_reconfigure">Vincular esta cuenta a la biometría</string>
+    <string name="biometric_deactivate">Desactivar acceso biométrico</string>
+    <string name="biometric_sign_in">Entrar con huella o rostro</string>
+    <string name="biometric_prompt_hint">Usa la huella o el rostro que configuraste en Android.</string>
+    <string name="biometric_use_password">Usar contraseña</string>
+    <string name="biometric_unavailable">Registra una huella o un rostro compatible en los ajustes de Android.</string>
+    <string name="biometric_enabled">El acceso biométrico quedó vinculado a esta cuenta en este teléfono.</string>
+    <string name="biometric_disabled">Se desactivó el acceso biométrico en este teléfono.</string>
+    <string name="biometric_activation_error">No se confirmó la activación. Puedes intentarlo de nuevo.</string>
+    <string name="biometric_sign_in_error">Usa tu contraseña. Puedes volver a vincular la cuenta desde Inicio.</string>
 </resources>

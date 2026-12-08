@@ -1,5 +1,21 @@
 # Fases de CITIZENSECURITY
 
+## Entrega 0.8.0
+
+El mapa de consulta y el selector de ubicación abren en Texcoco para una vista nueva. Los detalles por folio siguen enfocando el punto guardado. Las pantallas usan Jetpack Compose.
+
+El botón **Compartir reporte en línea** está junto al folio. El modo académico explica el acceso mediante una cuenta local. La revisión y la confirmación preceden al envío. Cada dispositivo usa su código de acceso del mismo espacio para consultar por folio.
+
+Validación. Se aprobaron 1305 pruebas JVM, dos pruebas del detalle y una del mapa en Android. Se confirmó el envío y la consulta tras reiniciar un servicio HTTPS de laboratorio con Android 8 y 15. La actualización de la 0.7.3 oficial a la 0.8.0 conservó el acceso a la cuenta de prueba en Android 8. La APK usa el certificado académico de la 0.7.3 oficial.
+
+## Acceso biométrico desde 0.7.4 preliminar
+
+Desde Inicio, una persona con cuenta local puede activar o desactivar el acceso biométrico en este teléfono. Android muestra el diálogo para la huella o el rostro de clase 3 que ya se configuró en los ajustes del dispositivo. El vínculo permite volver a entrar a esa misma cuenta y recuperar sus reportes; la contraseña de la app sigue disponible.
+
+Android Keystore protege el identificador de la cuenta con una clave que requiere autenticación biométrica para cada uso. La app vuelve a verificar en SQLite el usuario y el identificador recuperados antes de abrir la sesión. Si el vínculo deja de funcionar al cambiar las huellas o el rostro en Android, se puede entrar con la contraseña y vincular de nuevo desde Inicio. El flujo anterior de tomar fotos para identificar a la persona se retiró de las pantallas de cuenta. Se vincula una cuenta por instalación.
+
+Validación local. En un emulador propio con Android 15 se registró una huella de prueba en Android, se vinculó la cuenta, se reinició el proceso y se volvió a entrar con la misma cuenta. Se comprobó el rechazo de una huella sin registrar, la cancelación y la desactivación. Aprobadas 1,305 pruebas JVM y 24 pruebas instrumentadas de SQLite, acceso, separación de cuentas y cámara de reportes. Ensamblado debug y lint correctos, con cero errores de lint. La prueba con reconocimiento facial físico queda pendiente.
+
 ## Entrega 0.7.0 — fases 45–47 y pulido de contactos
 
 Reúne todas las fases posteriores a 0.6.3: ayuda del resultado, correcciones de GPS/preparación, contactos al girar y compatibilidad gráfica. El pulido añade conservación del contacto ante escritura fallida/resultado incierto y comprobación manual exacta antes de limpiar sus campos. El rojo reprodujo tres fallos con la implementación anterior; el verde completo aprueba 1461 JVM, incluidos cuatro casos nuevos. [Entrega acumulada y cierre Android/actualización](ENTREGA_0_7_0.md).

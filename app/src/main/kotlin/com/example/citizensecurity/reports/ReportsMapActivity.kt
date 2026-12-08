@@ -51,6 +51,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.maplibre.android.camera.CameraUpdateFactory
+import com.example.citizensecurity.maps.texcocoMapCenter
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
@@ -72,7 +73,7 @@ class ReportsMapActivity : ReportWorkspaceActivity() {
     private var appliedTo by mutableStateOf("")
     private var dateError by mutableStateOf<String?>(null)
     private var dateZone by mutableStateOf(ZoneId.systemDefault().id)
-    private var navigationMessage by mutableStateOf("Centro inicial de navegación: Ciudad de México. Puedes mover el mapa; no representa tu ubicación.")
+    private var navigationMessage by mutableStateOf("El mapa abre en Texcoco. Mueve el mapa para explorar otras zonas.")
     private var entryReadFailed by mutableStateOf(false)
     private var entryReadInFlight by mutableStateOf(false)
     private var mapInitialized by mutableStateOf(false)
@@ -457,7 +458,7 @@ class ReportsMapActivity : ReportWorkspaceActivity() {
             if (mapView !== view || isDestroyed) return@getMapAsync
             map = current
             if (restored == null || entryCenter != null) {
-                current.moveCamera(CameraUpdateFactory.newLatLngZoom(entryCenter ?: LatLng(19.4326, -99.1332), 14.0))
+                current.moveCamera(CameraUpdateFactory.newLatLngZoom(entryCenter ?: texcocoMapCenter(), 14.0))
             }
             val listener = MapLibreMap.OnMapClickListener { location ->
                 val layer = host?.layerId

@@ -179,6 +179,30 @@ class AccountAccessViewModelTest {
         assertFalse(model.submit(AccountAccessMode.LOGIN, "alumna1", password))
     }
 
+    @Test fun biometricLoginUsesTheStoredAccountWithoutCreatingAnotherIdentity() = runTest(dispatcher) {
+        val repository = FakeRepository()
+        val model = model(repository)
+        assertTrue(model.submitBiometric(account))
+        assertFalse(model.submitBiometric(account))
+        advanceUntilIdle()
+        val result = model.state.value as AccountAccessState.Authenticated
+        assertEquals(account, result.account)
+        assertTrue(model.consumeSuccess(result))
+        assertEquals(1, repository.identityLookups)
+        assertEquals(0, repository.registrations)
+        assertEquals(0, repository.authentications)
+    }
+
+    @Test fun unknownBiometricIdentityCannotOpenASession() = runTest(dispatcher) {
+        val repository = FakeRepository()
+        val model = model(repository)
+        assertTrue(model.submitBiometric(account.copy(id = "00000000-0000-0000-0000-000000000002")))
+        advanceUntilIdle()
+        assertSame(AccountAccessState.InvalidCredentials, model.state.value)
+        assertFalse(model.consumeSuccess(model.state.value))
+        assertEquals(0, repository.registrations)
+    }
+
     private fun model(repository: AccountRepository): AccountAccessViewModel {
         val store = ViewModelStore().also(stores::add)
         return ViewModelProvider(store, AccountAccessViewModel.factory(repository))[AccountAccessViewModel::class.java]
@@ -190,6 +214,11 @@ class AccountAccessViewModelTest {
     ) : AccountRepository {
         var registrations = 0
         var authentications = 0
+        var identityLookups = 0
+        override suspend fun findByIdentity(identity: LocalAccount): LocalAccount? {
+            ++identityLookups
+            return account.takeIf { it == identity }
+        }
         override suspend fun register(username: String, password: String): LocalAccount { ++registrations; return register() }
         override suspend fun authenticate(username: String, password: String): LocalAccount? { ++authentications; return authenticate() }
     }

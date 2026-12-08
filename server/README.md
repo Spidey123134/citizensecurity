@@ -55,7 +55,7 @@ node --test server/cloudflare/test_worker.mjs
 ## Usar el servicio desde la app
 
 1. Inicia sesión con una cuenta local Android y abre **Reportes guardados**.
-2. En el detalle toca **Revisar copia en línea**. Revisa el texto y la ubicación, escribe la URL base HTTPS y el código del dispositivo y confirma **Enviar copia al servicio**.
+2. En el detalle, junto al folio, toca **Compartir reporte en línea**. En la pantalla de revisión confirma el texto y la ubicación, escribe la URL base HTTPS y el código del dispositivo y confirma **Enviar copia al servicio**.
 3. En el segundo dispositivo inicia sesión con una cuenta local. Ve a **Reportes en línea** y consulta el folio con su propio código del mismo espacio.
 
 Los códigos se administran desde el servidor. La app los pide para cada sesión de uso y los limpia al salir de la pantalla. El código representa acceso a todo un espacio, por lo que solo debe entregarse a personas autorizadas para consultar sus copias. Habilita un espacio de prueba con datos sintéticos al verificar un despliegue.
