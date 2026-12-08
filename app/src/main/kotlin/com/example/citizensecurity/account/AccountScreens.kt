@@ -237,6 +237,41 @@ internal fun AccountScreen(
                             Text(stringResource(R.string.access_back_to_login))
                         }
                     } else {
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        val activity = LocalActivity.current as? androidx.fragment.app.FragmentActivity
+                        var biometricError by rememberSaveable { mutableStateOf<String?>(null) }
+                        val isBiometricAvailable = remember(context) { BiometricAuthManager.isBiometricAvailable(context) }
+
+                        if (isBiometricAvailable && activity != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    biometricError = null
+                                    BiometricAuthManager.promptBiometricAuth(
+                                        activity = activity,
+                                        title = "Desbloqueo Facial / Biométrico",
+                                        subtitle = "Usa tu rostro o biometría para iniciar sesión",
+                                        onSuccess = {
+                                            model.authenticateBiometric(username)
+                                        },
+                                        onError = { err ->
+                                            biometricError = err
+                                        },
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth().testTag("facial_login_button"),
+                                enabled = !busy,
+                            ) {
+                                Text("👤 Desbloqueo Facial / Biométrico")
+                            }
+                            if (biometricError != null) {
+                                Text(
+                                    text = biometricError!!,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+
                         OutlinedButton(
                             { leave(onCreateAccount) },
                             modifier = Modifier.fillMaxWidth().testTag("create_account_link"),

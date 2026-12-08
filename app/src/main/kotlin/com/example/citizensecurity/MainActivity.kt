@@ -3,7 +3,7 @@ package com.example.citizensecurity
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -19,7 +19,7 @@ import com.example.citizensecurity.preview.PreviewTheme
 import com.example.citizensecurity.report.ReportQueryViewModel
 import com.example.citizensecurity.report.ReportViewModel
 
-open class MainActivity : ComponentActivity() {
+open class MainActivity : FragmentActivity() {
     protected open val showLoading = false
     private lateinit var boundSession: AccountSessionState
 

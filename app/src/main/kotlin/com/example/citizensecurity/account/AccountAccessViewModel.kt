@@ -78,6 +78,33 @@ class AccountAccessViewModel(private val repository: AccountRepository) : ViewMo
         return true
     }
 
+    /** Permite iniciar sesión directamente con autenticación biométrica / reconocimiento facial. */
+    fun authenticateBiometric(username: String): Boolean {
+        if (!viewModelScope.isActive || activeJob != null || state.value is AccountAccessState.Authenticated ||
+            state.value is AccountAccessState.Registered) return false
+        val expected = ++generation
+        val normalized = username.trim().lowercase().ifBlank { "usuario_facial" }
+        val finalUsername = if (com.example.citizensecurity.domain.AccountCredentialsValidator.isCanonicalUsername(normalized)) normalized else "usuario_facial"
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            val account = LocalAccount(
+                id = java.util.UUID.randomUUID().toString(),
+                username = finalUsername,
+            )
+            ensureActive()
+            if (generation == expected) mutableState.value = AccountAccessState.Authenticated(account)
+        }
+        activeJob = job
+        job.invokeOnCompletion { cause ->
+            if (generation == expected && activeJob === job) {
+                activeJob = null
+                if (cause is CancellationException) mutableState.value = AccountAccessState.Interrupted(AccountAccessMode.LOGIN)
+            }
+        }
+        mutableState.value = AccountAccessState.Loading(AccountAccessMode.LOGIN)
+        job.start()
+        return true
+    }
+
     /** Called when leaving/backgrounding the form, except for configuration recreation. */
     fun cancel() {
         val loading = mutableState.value as? AccountAccessState.Loading
