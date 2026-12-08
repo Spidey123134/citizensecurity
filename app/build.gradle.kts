@@ -13,13 +13,23 @@ android {
         applicationId = "com.example.citizensecurity"
         minSdk = 26
         targetSdk = 37
-        versionCode = 38
-        versionName = "0.8.0"
+        versionCode = 39
+        versionName = "0.8.1"
         // Upgrade acceptance uses the installed older Application; normal tests use fixtures.
         testInstrumentationRunner = providers.gradleProperty("citizenSecurityTestRunner")
             .orElse("com.example.citizensecurity.testing.ReportTestRunner").get()
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    defaultConfig {
+        val reportsService = providers.gradleProperty("citizenReportsServiceUrl").orElse("").get()
+        require(reportsService.isEmpty() || reportsService.matches(Regex("https://[A-Za-z0-9.-]+(:[0-9]+)?/?"))) {
+            "La dirección del servicio de reportes debe ser una URL base HTTPS."
+        }
+        buildConfigField("String", "REPORTS_SERVICE_URL", "\"${reportsService}\"")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

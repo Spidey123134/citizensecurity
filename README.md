@@ -1,5 +1,9 @@
 # CITIZENSECURITY
 
+## 0.8.1 · Reportes en línea entre celulares
+
+Una cuenta local envía una copia desde el detalle de su reporte. En un celular habilitado para consultar, entra con `admin/admin` y abre **Reportes en línea**. La bandeja se actualiza automáticamente y puedes abrir el reporte recibido para ver su folio. La APK ya trae configurado el servidor. El encargado activa los dos celulares una sola vez. [Recorrido y activación](server/README.md).
+
 ## 0.8.0 · Cuenta, mapa y reportes en línea
 
 La app usa Jetpack Compose. El mapa abre en Texcoco cuando se inicia una consulta nueva o se elige el lugar de un incidente sin un punto guardado.

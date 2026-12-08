@@ -1,6 +1,9 @@
 const REPORTS_PATH = "/api/v1/reportes";
 const REPORT_PATH = /^\/api\/v1\/reportes\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
+const DEVICES_PATH = "/api/v1/dispositivos";
 const AUTHORIZATION = /^Bearer ([A-Za-z0-9_-]{43})$/i;
+const MAX_PENDING_DEVICES = 64;
+const DEVICE_REQUEST_TTL_SECONDS = 15 * 60;
 const MAX_BODY_BYTES = 16 * 1024;
 const TYPES = new Set(["EMERGENCY", "THEFT", "ACCIDENT", "FIRE", "RISK", "OTHER"]);
 const PRIORITIES = new Set(["LOW", "MEDIUM", "HIGH"]);
@@ -9,8 +12,11 @@ const FIELDS = [
   "locationReference", "latitude", "longitude",
 ];
 const COLUMNS = ["id", ...FIELDS].join(", ");
-const ACTIVE_WORKSPACE = "SELECT workspace_id FROM access_tokens WHERE token_digest = ? "
-  + "AND expires_at > ? AND revoked_at IS NULL";
+const ACTIVE_ACCESS = "SELECT workspace_id, 'legacy' AS role FROM access_tokens WHERE token_digest = ? "
+  + "AND expires_at > ? AND revoked_at IS NULL UNION ALL "
+  + "SELECT workspace_id, role FROM managed_devices WHERE token_digest = ? "
+  + "AND role IS NOT NULL AND revoked_at IS NULL LIMIT 1";
+const ACTIVE_WORKSPACE = "SELECT workspace_id FROM (" + ACTIVE_ACCESS + ") WHERE role IN ('legacy', ?)";
 const REPORT_BY_ID = "SELECT " + COLUMNS + " FROM reports WHERE workspace_id = ("
   + ACTIVE_WORKSPACE + ") AND id = ?";
 const RECENT_REPORTS = "SELECT " + COLUMNS + " FROM reports WHERE workspace_id = ("
@@ -151,6 +157,10 @@ function unauthorized() {
   return new ApiError(401, "unauthorized", { "WWW-Authenticate": "Bearer" });
 }
 
+function forbidden() {
+  return new ApiError(403, "forbidden");
+}
+
 async function digestToken(authorization) {
   const match = AUTHORIZATION.exec(authorization ?? "");
   if (match === null) throw unauthorized();
@@ -171,13 +181,58 @@ function response(status, payload, headers = {}) {
   });
 }
 
-async function handle(request, db) {
+async function enrollDevice(request, db, allowNewRequests) {
+  if (request.method !== "POST") {
+    throw new ApiError(405, "method_not_allowed", { Allow: "POST" });
+  }
+  if (request.body !== null && request.headers.get("Content-Length") !== "0") {
+    throw new ApiError(400, "invalid_request");
+  }
+
+  const digest = await digestToken(request.headers.get("Authorization"));
+  const now = Math.floor(Date.now() / 1000);
+  const cutoff = now - DEVICE_REQUEST_TTL_SECONDS;
+  const lookup = db.prepare(
+    "SELECT device_id, role, revoked_at FROM managed_devices WHERE token_digest = ? "
+      + "AND (role IS NOT NULL OR revoked_at IS NOT NULL OR created_at > ?)",
+  ).bind(digest, cutoff);
+  let entry;
+  if (allowNewRequests) {
+    // A single D1 transaction frees expired slots and prevents a burst of
+    // concurrent requests from exceeding the pending device budget.
+    const results = await db.batch([
+      db.prepare("DELETE FROM managed_devices WHERE role IS NULL AND revoked_at IS NULL AND created_at <= ?")
+        .bind(cutoff),
+      db.prepare(
+        "INSERT INTO managed_devices (device_id, token_digest, created_at) "
+          + "SELECT ?, ?, ? WHERE ("
+          + "SELECT COUNT(*) FROM managed_devices WHERE role IS NULL AND revoked_at IS NULL"
+          + ") < ? ON CONFLICT (token_digest) DO NOTHING",
+      ).bind(crypto.randomUUID(), digest, now, MAX_PENDING_DEVICES),
+      lookup,
+    ]);
+    if (results.some((result) => !result.success)) throw new ApiError(503, "storage_unavailable");
+    entry = results[2].results[0];
+  } else {
+    entry = await lookup.first();
+  }
+
+  if (!entry && allowNewRequests) throw new ApiError(429, "enrollment_busy", { "Retry-After": "60" });
+  if (!entry || entry.revoked_at !== null) throw forbidden();
+  return entry.role === null
+    ? response(202, { status: "pending", deviceId: entry.device_id })
+    : response(200, { status: "active", role: entry.role });
+}
+
+async function handle(request, env) {
+  const db = env.DB;
   let path;
   try {
     path = decodeURIComponent(new URL(request.url).pathname);
   } catch {
     throw new ApiError(404, "not_found");
   }
+  if (path === DEVICES_PATH) return enrollDevice(request, db, env.ENROLLMENT_ENABLED === "true");
   const match = REPORT_PATH.exec(path);
   if (path !== REPORTS_PATH && match === null) throw new ApiError(404, "not_found");
 
@@ -191,14 +246,15 @@ async function handle(request, db) {
   const now = Date.now();
   const payload = rawPayload === null ? null : normalize(rawPayload, now);
   const digest = await digestToken(request.headers.get("Authorization"));
-  const credentials = [digest, Math.floor(now / 1000)];
+  const identity = [digest, Math.floor(now / 1000), digest];
+  const requiredRole = method === "PUT" ? "sender" : "reader";
+  const credentials = [...identity, requiredRole];
   const lookup = match === null
     ? db.prepare(RECENT_REPORTS).bind(...credentials)
     : db.prepare(REPORT_BY_ID).bind(...credentials, match[1]);
-  const authorize = db.prepare(ACTIVE_WORKSPACE).bind(...credentials);
+  const authorize = db.prepare(ACTIVE_ACCESS).bind(...identity);
 
-  // D1 ejecuta cada lote en una transacción. El INSERT y la lectura también
-  // seleccionan el espacio del código vigente dentro de esa transacción.
+  // D1 comprueba el rol y el espacio de la credencial en la misma transacción.
   const statements = [authorize];
   if (payload !== null) {
     statements.push(db.prepare(INSERT_REPORT).bind(
@@ -208,7 +264,9 @@ async function handle(request, db) {
   statements.push(lookup);
   const results = await db.batch(statements);
   if (results.some((result) => !result.success)) throw new ApiError(503, "storage_unavailable");
-  if (results[0].results.length === 0) throw unauthorized();
+  const grant = results[0].results[0];
+  if (grant === undefined) throw unauthorized();
+  if (grant.role !== "legacy" && grant.role !== requiredRole) throw forbidden();
 
   const records = results.at(-1).results;
   if (match === null) return response(200, { reports: records });
@@ -228,7 +286,7 @@ async function handle(request, db) {
 export default {
   async fetch(request, env) {
     try {
-      return await handle(request, env.DB);
+      return await handle(request, env);
     } catch (error) {
       if (error instanceof ApiError) return response(error.status, { error: error.code }, error.headers);
       return response(503, { error: "storage_unavailable" });

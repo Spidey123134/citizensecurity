@@ -47,6 +47,12 @@ class ReportTestApplication : CitizenSecurityApplication() {
     var accountTestRepository: AccountRepository? = null
     override val accountRepository: AccountRepository
         get() = accountTestRepository ?: super.accountRepository
+    override val cloudReportsEndpoint: String
+        get() {
+            val args = InstrumentationRegistry.getArguments()
+            if (args.getString("cloudAcceptance") != "true") return ""
+            return args.getString("cloudEndpoint") ?: super.cloudReportsEndpoint
+        }
     @Volatile private var testFixture: ReportTestFixture? = null
 
     override fun openLocalAdministratorStore(): com.example.citizensecurity.data.LocalAdministratorStore =

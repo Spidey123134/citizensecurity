@@ -12,7 +12,11 @@ from uuid import UUID, uuid4
 
 
 REPORTS_PATH = "/api/v1/reportes"
+DEVICES_PATH = "/api/v1/dispositivos"
 MAX_BODY_BYTES = 16 * 1024
+DEVICE_REQUEST_TTL = 15 * 60
+MAX_PENDING_DEVICES = 64
+DEVICE_ROLES = {"sender", "reader"}
 TOKEN_FORMAT = re.compile(r"[A-Za-z0-9_-]{43}")
 ID_FORMAT = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 REPORT_PATH = re.compile(rf"{REPORTS_PATH}/({ID_FORMAT})")
@@ -48,6 +52,17 @@ CREATE TABLE IF NOT EXISTS reports (
 );
 CREATE INDEX IF NOT EXISTS reports_recent
     ON reports (workspace_id, received_at_ns DESC, id);
+CREATE TABLE IF NOT EXISTS managed_devices (
+    device_id TEXT PRIMARY KEY,
+    token_digest TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL,
+    workspace_id TEXT,
+    role TEXT CHECK (role IN ('sender', 'reader')),
+    revoked_at INTEGER,
+    CHECK ((workspace_id IS NULL) = (role IS NULL))
+);
+CREATE INDEX IF NOT EXISTS managed_devices_pending
+    ON managed_devices (created_at) WHERE role IS NULL AND revoked_at IS NULL;
 """
 
 
@@ -100,17 +115,108 @@ def revoke_token(database, token_id):
     return count == 1
 
 
-def authenticate(db, environ):
+def list_pending_devices(database):
+    cutoff = int(time.time()) - DEVICE_REQUEST_TTL
+    with closing(connect(database)) as db:
+        rows = db.execute(
+            "SELECT device_id AS deviceId, created_at AS createdAt FROM managed_devices "
+            "WHERE role IS NULL AND revoked_at IS NULL AND created_at > ? ORDER BY created_at, device_id",
+            (cutoff,),
+        )
+        return [dict(row) for row in rows]
+
+
+def approve_device(database, device_id, workspace, role):
+    device_id, workspace = str(UUID(device_id)), str(UUID(workspace))
+    if role not in DEVICE_ROLES:
+        raise ValueError("Elige el permiso sender o reader.")
+    cutoff = int(time.time()) - DEVICE_REQUEST_TTL
+    with closing(connect(database)) as db, db:
+        return db.execute(
+            "UPDATE managed_devices SET workspace_id = ?, role = ? "
+            "WHERE device_id = ? AND role IS NULL AND revoked_at IS NULL AND created_at > ?",
+            (workspace, role, device_id, cutoff),
+        ).rowcount == 1
+
+
+def revoke_device(database, device_id):
+    device_id = str(UUID(device_id))
+    with closing(connect(database)) as db, db:
+        return db.execute(
+            "UPDATE managed_devices SET revoked_at = ? WHERE device_id = ? AND revoked_at IS NULL",
+            (int(time.time()), device_id),
+        ).rowcount == 1
+
+
+def credential_digest(environ):
     scheme, _, token = environ.get("HTTP_AUTHORIZATION", "").partition(" ")
     if scheme.lower() == "bearer" and TOKEN_FORMAT.fullmatch(token):
-        entry = db.execute(
-            "SELECT workspace_id FROM access_tokens "
-            "WHERE token_digest = ? AND expires_at > ? AND revoked_at IS NULL",
-            (token_digest(token), int(time.time())),
-        ).fetchone()
-        if entry is not None:
-            return entry["workspace_id"]
+        return token_digest(token)
     raise ApiError(401, "unauthorized", (("WWW-Authenticate", "Bearer"),))
+
+
+def authenticate(db, environ, method):
+    digest = credential_digest(environ)
+    entry = db.execute(
+        "SELECT workspace_id FROM access_tokens "
+        "WHERE token_digest = ? AND expires_at > ? AND revoked_at IS NULL",
+        (digest, int(time.time())),
+    ).fetchone()
+    if entry is not None:
+        return entry["workspace_id"]
+
+    device = db.execute(
+        "SELECT workspace_id, role FROM managed_devices "
+        "WHERE token_digest = ? AND role IS NOT NULL AND revoked_at IS NULL",
+        (digest,),
+    ).fetchone()
+    if device is None:
+        raise ApiError(401, "unauthorized", (("WWW-Authenticate", "Bearer"),))
+    required_role = "sender" if method == "PUT" else "reader"
+    if device["role"] != required_role:
+        raise ApiError(403, "forbidden")
+    return device["workspace_id"]
+
+
+def enroll_device(database, environ, enrollment_enabled):
+    if environ.get("REQUEST_METHOD") != "POST":
+        raise ApiError(405, "method_not_allowed", (("Allow", "POST"),))
+    digest = credential_digest(environ)
+    if environ.get("CONTENT_LENGTH") not in (None, "", "0"):
+        raise ApiError(400, "invalid_request")
+    now = int(time.time())
+    with closing(connect(database)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            "DELETE FROM managed_devices WHERE role IS NULL AND revoked_at IS NULL AND created_at <= ?",
+            (now - DEVICE_REQUEST_TTL,),
+        )
+        device = db.execute(
+            "SELECT device_id, role, revoked_at FROM managed_devices WHERE token_digest = ?",
+            (digest,),
+        ).fetchone()
+        if device is not None:
+            if device["revoked_at"] is not None:
+                raise ApiError(403, "forbidden")
+            if device["role"] is not None:
+                return 200, {"status": "active", "role": device["role"]}
+            return 202, {"status": "pending", "deviceId": device["device_id"]}
+
+        if not enrollment_enabled:
+            raise ApiError(403, "forbidden")
+        if db.execute("SELECT 1 FROM access_tokens WHERE token_digest = ?", (digest,)).fetchone() is not None:
+            raise ApiError(403, "forbidden")
+        count = db.execute(
+            "SELECT COUNT(*) FROM managed_devices WHERE role IS NULL AND revoked_at IS NULL",
+        ).fetchone()[0]
+        if count >= MAX_PENDING_DEVICES:
+            raise ApiError(429, "enrollment_busy", (("Retry-After", "60"),))
+        device_id = str(uuid4())
+        db.execute(
+            "INSERT INTO managed_devices (device_id, token_digest, created_at) VALUES (?, ?, ?)",
+            (device_id, digest, now),
+        )
+        return 202, {"status": "pending", "deviceId": device_id}
 
 
 def invalid_report():
@@ -224,9 +330,11 @@ def save_report(db, workspace, report_id, payload):
     return 201, report
 
 
-def serve_request(database, environ):
+def serve_request(database, environ, enrollment_enabled=False):
     path = environ.get("PATH_INFO")
     method = environ.get("REQUEST_METHOD")
+    if path == DEVICES_PATH:
+        return enroll_device(database, environ, enrollment_enabled)
     match = REPORT_PATH.fullmatch(path or "")
     if path != REPORTS_PATH and match is None:
         raise ApiError(404, "not_found")
@@ -238,7 +346,7 @@ def serve_request(database, environ):
     payload = normalize(read_payload(environ)) if method == "PUT" else None
     with closing(connect(database)) as db, db:
         db.execute("BEGIN IMMEDIATE" if method == "PUT" else "BEGIN")
-        workspace = authenticate(db, environ)
+        workspace = authenticate(db, environ, method)
         if method == "PUT":
             return save_report(db, workspace, match[1], payload)
         if match is not None:
@@ -254,7 +362,7 @@ def serve_request(database, environ):
         return 200, {"reports": [dict(record) for record in records]}
 
 
-def create_app(database):
+def create_app(database, *, enrollment_enabled=False):
     initialize(database)
 
     def application(environ, start_response):
@@ -264,7 +372,7 @@ def create_app(database):
             ("X-Content-Type-Options", "nosniff"),
         ]
         try:
-            status, response = serve_request(database, environ)
+            status, response = serve_request(database, environ, enrollment_enabled)
         except ApiError as error:
             status, response = error.status, {"error": error.code}
             headers.extend(error.headers)

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.1]
+
+- Las cuentas locales pueden enviar sus propios reportes al servicio integrado en la APK.
+- **Reportes en línea** muestra y actualiza la bandeja del espacio autorizado. Se abre desde `admin/admin` en un teléfono con permiso de lectura, sin escribir la dirección, una clave ni el folio.
+- La activación se hace una vez por instalación. El servidor separa los permisos de envío y consulta. Android 0.8.1, código 39.
+
 ## [0.8.0]
 
 - El mapa de reportes y el selector de ubicación abren en Texcoco cuando no hay otro punto inicial.

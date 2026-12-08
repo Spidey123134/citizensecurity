@@ -62,6 +62,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 
 open class CitizenSecurityApplication : Application() {
+    open val cloudReportsEndpoint: String get() = BuildConfig.REPORTS_SERVICE_URL
     open val accountRepository: AccountRepository by lazy { SqliteAccountRepository(this) }
     val accountSession = LocalAccountSession()
 

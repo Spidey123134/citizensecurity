@@ -1,4 +1,5 @@
 import json
+import secrets
 import sqlite3
 import tempfile
 import unittest
@@ -7,13 +8,17 @@ from contextlib import closing
 from pathlib import Path
 from socketserver import ThreadingMixIn
 from threading import Thread
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 from uuid import uuid4
 from wsgiref.simple_server import WSGIServer, make_server
 
 from server.__main__ import QuietHandler
-from server.app import MAX_BODY_BYTES, REPORTS_PATH, create_app, issue_token, revoke_token
+from server.app import (
+    DEVICES_PATH, MAX_BODY_BYTES, REPORTS_PATH, approve_device, create_app, issue_token,
+    list_pending_devices, revoke_device, revoke_token,
+)
 
 
 REPORT = {
@@ -45,8 +50,8 @@ class ReportServiceTest(unittest.TestCase):
         self.id = str(uuid4())
         self.path = f"{REPORTS_PATH}/{self.id}"
 
-    def start_server(self):
-        app = create_app(self.database)
+    def start_server(self, enrollment=False):
+        app = create_app(self.database, enrollment_enabled=enrollment)
         self.server = make_server(
             "127.0.0.1", 0, app, server_class=ThreadedServer, handler_class=QuietHandler,
         )
@@ -162,6 +167,95 @@ class ReportServiceTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual([item["id"] for item in body["reports"]], ids[:1:-1])
         self.assertEqual(self.request("GET", f"{REPORTS_PATH}/{ids[0]}", self.second)[0], 200)
+
+    def open_enrollment(self):
+        self.stop_server(self.server, self.thread)
+        self.start_server(enrollment=True)
+
+    def approve_new_installation(self, role, workspace):
+        credential = {"token": secrets.token_urlsafe(32)}
+        status, body = self.request("POST", DEVICES_PATH, credential)
+        requests = list_pending_devices(self.database)
+        self.assertEqual(len(requests), 1)
+        self.assertEqual((status, body), (202, {"status": "pending", "deviceId": requests[0]["deviceId"]}))
+        self.assertTrue(approve_device(self.database, requests[0]["deviceId"], workspace, role))
+        return credential, requests[0]["deviceId"]
+
+    def test_approved_installations_sync_with_roles_and_workspace_isolation(self):
+        self.open_enrollment()
+        workspace = str(uuid4())
+        sender, _ = self.approve_new_installation("sender", workspace)
+        reader, _ = self.approve_new_installation("reader", workspace)
+        outsider, _ = self.approve_new_installation("reader", str(uuid4()))
+        expected = {"id": self.id, **REPORT}
+
+        self.assertEqual(self.request("POST", DEVICES_PATH, sender), (200, {"status": "active", "role": "sender"}))
+        self.assertEqual(self.request("PUT", self.path, sender, REPORT), (201, expected))
+        self.assertEqual(self.request("PUT", self.path, sender, REPORT), (200, expected))
+        self.assertEqual(self.request("GET", REPORTS_PATH, sender), (403, {"error": "forbidden"}))
+
+        self.stop_server(self.server, self.thread)
+        self.start_server()
+        self.assertEqual(self.request("POST", DEVICES_PATH, reader), (200, {"status": "active", "role": "reader"}))
+        self.assertEqual(self.request("GET", REPORTS_PATH, reader), (200, {"reports": [expected]}))
+        self.assertEqual(self.request("GET", self.path, reader), (200, expected))
+        self.assertEqual(self.request("PUT", self.path, reader, REPORT), (403, {"error": "forbidden"}))
+        self.assertEqual(self.request("GET", REPORTS_PATH, outsider), (200, {"reports": []}))
+        self.assertEqual(self.request("GET", self.path, outsider), (404, {"error": "not_found"}))
+
+    def test_enrollment_is_opt_in_requires_empty_request_and_keeps_only_the_digest(self):
+        installation = {"token": secrets.token_urlsafe(32)}
+        self.assertEqual(self.request("POST", DEVICES_PATH, installation), (403, {"error": "forbidden"}))
+        self.assertEqual(list_pending_devices(self.database), [])
+        self.open_enrollment()
+        self.assertEqual(self.request("GET", DEVICES_PATH, installation)[0], 405)
+        self.assertEqual(self.request("POST", DEVICES_PATH)[0], 401)
+        self.assertEqual(self.request("POST", DEVICES_PATH, installation, body=b"{}"), (400, {"error": "invalid_request"}))
+        self.assertEqual(self.request("POST", DEVICES_PATH, self.first), (403, {"error": "forbidden"}))
+        self.assertEqual(self.request("GET", REPORTS_PATH, self.first), (200, {"reports": []}))
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            requests = [pool.submit(self.request, "POST", DEVICES_PATH, installation) for _ in range(6)]
+        results = [request.result() for request in requests]
+        self.assertEqual(self.request("PUT", self.path, installation, REPORT)[0], 401)
+        self.assertEqual(self.request("GET", REPORTS_PATH, installation)[0], 401)
+        pending = list_pending_devices(self.database)
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(results, [(202, {"status": "pending", "deviceId": pending[0]["deviceId"]})] * 6)
+        with closing(sqlite3.connect(self.database)) as db:
+            devices = db.execute("SELECT token_digest FROM managed_devices").fetchall()
+        self.assertEqual(len(devices), 1)
+        self.assertEqual(len(devices[0][0]), 64)
+        self.assertNotEqual(devices[0][0], installation["token"])
+
+    def test_device_revocation_cannot_be_bypassed_by_enrolling_again(self):
+        self.open_enrollment()
+        reader, device_id = self.approve_new_installation("reader", str(uuid4()))
+        self.assertTrue(revoke_device(self.database, device_id))
+        self.assertFalse(revoke_device(self.database, device_id))
+        self.assertFalse(approve_device(self.database, device_id, str(uuid4()), "reader"))
+        self.assertEqual(self.request("POST", DEVICES_PATH, reader), (403, {"error": "forbidden"}))
+        self.assertEqual(self.request("GET", REPORTS_PATH, reader), (401, {"error": "unauthorized"}))
+
+    def test_concurrent_enrollment_caps_pending_requests_and_expiry_frees_space(self):
+        self.open_enrollment()
+        credentials = [{"token": secrets.token_urlsafe(32)} for _ in range(6)]
+        with patch("server.app.MAX_PENDING_DEVICES", 2):
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                calls = [pool.submit(self.request, "POST", DEVICES_PATH, code) for code in credentials]
+            self.assertEqual(sorted(call.result()[0] for call in calls), [202, 202, 429, 429, 429, 429])
+            saved = list_pending_devices(self.database)
+            self.assertEqual(len(saved), 2)
+            with closing(sqlite3.connect(self.database)) as db, db:
+                db.execute("UPDATE managed_devices SET created_at = 0 WHERE device_id = ?", (saved[0]["deviceId"],))
+            self.assertFalse(approve_device(self.database, saved[0]["deviceId"], str(uuid4()), "sender"))
+            replacement = {"token": secrets.token_urlsafe(32)}
+            status, body = self.request("POST", DEVICES_PATH, replacement)
+            new_devices = list_pending_devices(self.database)
+            self.assertEqual(status, 202)
+            self.assertEqual(body["status"], "pending")
+            self.assertEqual(len(new_devices), 2)
+            self.assertNotIn(saved[0]["deviceId"], [device["deviceId"] for device in new_devices])
+            self.assertIn(body["deviceId"], [device["deviceId"] for device in new_devices])
 
 
 if __name__ == "__main__":
