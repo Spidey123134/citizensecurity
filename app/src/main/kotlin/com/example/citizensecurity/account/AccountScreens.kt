@@ -164,9 +164,26 @@ internal fun AccountScreen(
             val file = File(cameraDir, "selfie_face_${System.currentTimeMillis()}.jpg")
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.camera_capture", file)
             tempCameraUri = uri
+
+            val cameraIntent = android.content.Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            val handlers = context.packageManager.queryIntentActivities(
+                cameraIntent,
+                android.content.pm.PackageManager.MATCH_DEFAULT_ONLY,
+            )
+            for (resolveInfo in handlers) {
+                context.grantUriPermission(
+                    resolveInfo.activityInfo.packageName,
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+
             takeSelfieLauncher.launch(uri)
         } catch (e: Exception) {
-            faceStatusMessage = "No se pudo iniciar la cámara: ${e.localizedMessage ?: "Error de FileProvider"}"
+            faceStatusMessage = "No se pudo iniciar la cámara: ${e.localizedMessage ?: "Error de permisos de FileProvider"}"
         }
     }
 
@@ -322,40 +339,6 @@ internal fun AccountScreen(
                             enabled = !busy,
                         ) {
                             Text("📸 Escanear Rostro con Cámara para Iniciar Sesión")
-                        }
-
-                        val activity = LocalActivity.current as? androidx.fragment.app.FragmentActivity
-                        var biometricError by rememberSaveable { mutableStateOf<String?>(null) }
-                        val isBiometricAvailable = remember(context) { BiometricAuthManager.isBiometricAvailable(context) }
-
-                        if (isBiometricAvailable && activity != null) {
-                            OutlinedButton(
-                                onClick = {
-                                    biometricError = null
-                                    BiometricAuthManager.promptBiometricAuth(
-                                        activity = activity,
-                                        title = "Desbloqueo Facial / Biométrico",
-                                        subtitle = "Usa tu rostro o biometría para iniciar sesión",
-                                        onSuccess = {
-                                            model.authenticateBiometric(username)
-                                        },
-                                        onError = { err ->
-                                            biometricError = err
-                                        },
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth().testTag("facial_login_button"),
-                                enabled = !busy,
-                            ) {
-                                Text("👤 Desbloqueo Facial / Biométrico (Sistema)")
-                            }
-                            if (biometricError != null) {
-                                Text(
-                                    text = biometricError!!,
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
                         }
 
                         OutlinedButton(

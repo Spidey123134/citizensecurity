@@ -26,30 +26,30 @@ class AccountCredentialsValidatorTest {
         }
     }
 
-    @Test fun aplicaLimites15Y128SinReglasDeComposicion() {
-        assertTrue(AccountCredentialsValidator.validate("ana", "a".repeat(15)).isValid)
+    @Test fun aplicaLimites8Y128SinReglasDeComposicion() {
+        assertTrue(AccountCredentialsValidator.validate("ana", "a".repeat(8)).isValid)
         assertTrue(AccountCredentialsValidator.validate("ana", "a".repeat(128)).isValid)
-        listOf("a".repeat(14), "a".repeat(129), " ".repeat(15)).forEach {
+        listOf("a".repeat(7), "a".repeat(129), " ".repeat(8)).forEach {
             assertTrue(AccountField.PASSWORD in AccountCredentialsValidator.validate("ana", it).errors)
         }
     }
 
     @Test fun cuentaCaracteresUnicodeYPermiteEspaciosAcentosYNullSinNormalizar() {
-        assertTrue(AccountCredentialsValidator.validate("ana", "🧭".repeat(15)).isValid)
+        assertTrue(AccountCredentialsValidator.validate("ana", "🧭".repeat(8)).isValid)
         assertTrue(AccountCredentialsValidator.validate("ana", "🧭".repeat(128)).isValid)
         assertFalse(AccountCredentialsValidator.validate("ana", "🧭".repeat(129)).isValid)
         assertTrue(AccountCredentialsValidator.validate("ana", "   áéíóú abc\u0000 🧭   ").isValid)
     }
 
     @Test fun rechazaUnicodeIncompletoParaEvitarReemplazosDelProveedor() {
-        listOf("a".repeat(15) + '\uD800', "a".repeat(15) + '\uDC00').forEach {
+        listOf("a".repeat(8) + '\uD800', "a".repeat(8) + '\uDC00').forEach {
             assertTrue(AccountField.PASSWORD in AccountCredentialsValidator.validate("ana", it).errors)
         }
     }
 
     @Test fun mensajesYExcepcionesNoIncluyenCredenciales() {
         val username = "usuario sensible @"
-        val secret = "confidencial"
+        val secret = "c123457"
         val errors = AccountCredentialsValidator.validate(username, secret)
         val exception = AccountValidationException(errors)
         assertFalse(exception.toString().contains(username))

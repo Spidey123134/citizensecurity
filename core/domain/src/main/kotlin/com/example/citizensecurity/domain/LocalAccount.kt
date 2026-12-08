@@ -33,7 +33,7 @@ class AccountAlreadyExistsException : IllegalStateException("Ese usuario ya exis
 
 /** No conserva las credenciales originales ni las incluye en sus mensajes. */
 object AccountCredentialsValidator {
-    const val MIN_PASSWORD_CHARACTERS = 15
+    const val MIN_PASSWORD_CHARACTERS = 8
     const val MAX_PASSWORD_CHARACTERS = 128
 
     fun normalizeUsername(username: String): String = username.trim().map { character ->
@@ -56,7 +56,7 @@ object AccountCredentialsValidator {
         val passwordCharacters = password.codePointCount(0, password.length)
         when {
             passwordCharacters !in MIN_PASSWORD_CHARACTERS..MAX_PASSWORD_CHARACTERS ->
-                errors[AccountField.PASSWORD] = "La contraseña debe tener de 15 a 128 caracteres."
+                errors[AccountField.PASSWORD] = "La contraseña debe tener de 8 a 128 caracteres."
             password.isBlank() -> errors[AccountField.PASSWORD] =
                 "La contraseña no puede contener únicamente espacios."
             !password.hasWellFormedUnicode() -> errors[AccountField.PASSWORD] =
