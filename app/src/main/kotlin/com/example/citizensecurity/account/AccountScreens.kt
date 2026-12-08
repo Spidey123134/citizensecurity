@@ -135,21 +135,24 @@ internal fun AccountScreen(
                     if (username.isBlank()) {
                         faceStatusMessage = "Escribe tu usuario primero."
                     } else {
-                        val saved = faceStore.registerFace(username, uri, context)
-                        if (saved) {
-                            faceStatusMessage = "✅ Rostro registrado para '$username'."
-                        } else {
-                            faceStatusMessage = "❌ Error al guardar la captura facial."
-                        }
+                        val (_, msg) = faceStore.registerFace(username, uri, context)
+                        faceStatusMessage = msg
                     }
                 } else {
                     val matched = faceStore.findMatchingUserForFace(uri, context)
-                        ?: if (username.isNotBlank() && faceStore.verifyFace(username, uri, context)) username else null
                     if (matched != null) {
                         faceStatusMessage = "✅ Rostro verificado. Iniciando sesión como '$matched'..."
                         model.authenticateBiometric(matched)
+                    } else if (username.isNotBlank()) {
+                        val (verified, msg) = faceStore.verifyFace(username, uri, context)
+                        if (verified) {
+                            faceStatusMessage = "✅ Rostro verificado. Iniciando sesión..."
+                            model.authenticateBiometric(username)
+                        } else {
+                            faceStatusMessage = msg
+                        }
                     } else {
-                        faceStatusMessage = "❌ Rostro no coincidente o no registrado. Regístralo al crear tu cuenta."
+                        faceStatusMessage = "❌ Rostro no reconocido o no registrado. Escribe tu usuario o regístralo al crear tu cuenta."
                     }
                 }
             }
