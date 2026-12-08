@@ -160,12 +160,13 @@ internal fun AccountScreen(
 
     fun launchFaceCamera() {
         try {
-            val file = File.createTempFile("selfie_face_", ".jpg", context.cacheDir)
+            val cameraDir = File(context.cacheDir, "report_camera").apply { if (!exists()) mkdirs() }
+            val file = File(cameraDir, "selfie_face_${System.currentTimeMillis()}.jpg")
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.camera_capture", file)
             tempCameraUri = uri
             takeSelfieLauncher.launch(uri)
-        } catch (_: Exception) {
-            faceStatusMessage = "No se pudo iniciar la cámara."
+        } catch (e: Exception) {
+            faceStatusMessage = "No se pudo iniciar la cámara: ${e.localizedMessage ?: "Error de FileProvider"}"
         }
     }
 
