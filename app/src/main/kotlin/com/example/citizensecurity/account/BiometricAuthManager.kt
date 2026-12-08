@@ -9,24 +9,24 @@ import androidx.fragment.app.FragmentActivity
 object BiometricAuthManager {
 
     /**
-     * Comprueba si el dispositivo admite autenticación biométrica (desbloqueo facial o huella)
-     * o credencial del dispositivo (PIN / patrón).
+     * Comprueba si el dispositivo admite autenticación biométrica (desbloqueo facial o huella dactilar).
+     * Incluye BIOMETRIC_WEAK para habilitar el reconocimiento facial por cámara (Clase 2).
      */
     fun isBiometricAvailable(context: Context): Boolean {
         val biometricManager = BiometricManager.from(context.applicationContext)
         val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
-            BiometricManager.Authenticators.BIOMETRIC_WEAK or
-            BiometricManager.Authenticators.DEVICE_CREDENTIAL
-        return biometricManager.canAuthenticate(authenticators) == BiometricManager.BIOMETRIC_SUCCESS
+            BiometricManager.Authenticators.BIOMETRIC_WEAK
+        val canAuth = biometricManager.canAuthenticate(authenticators)
+        return canAuth == BiometricManager.BIOMETRIC_SUCCESS
     }
 
     /**
-     * Muestra el diálogo nativo de Android para desbloqueo facial / biométrico.
+     * Muestra el diálogo nativo de Android habilitando tanto reconocimiento facial (rostro) como huella dactilar.
      */
     fun promptBiometricAuth(
         activity: FragmentActivity,
         title: String = "Desbloqueo Facial / Biométrico",
-        subtitle: String = "Usa tu rostro o biometría para iniciar sesión",
+        subtitle: String = "Mira a la cámara o usa tu biometría para iniciar sesión",
         onSuccess: () -> Unit,
         onError: (String) -> Unit = {},
     ) {
@@ -47,19 +47,21 @@ object BiometricAuthManager {
 
                 override fun onAuthenticationFailed() {
                     super.onAuthenticationFailed()
-                    onError("Reconocimiento facial no coincidente. Inténtalo de nuevo.")
+                    onError("Reconocimiento facial o biométrico no coincidente. Inténtalo de nuevo.")
                 }
             },
         )
 
+        // IMPORTANTE: Para activar el Reconocimiento Facial (Clase 2 / BIOMETRIC_WEAK) en la mayoría
+        // de teléfonos Android, NO se debe incluir DEVICE_CREDENTIAL y SE DEBE definir setNegativeButtonText.
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
             .setSubtitle(subtitle)
             .setAllowedAuthenticators(
                 BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                    BiometricManager.Authenticators.BIOMETRIC_WEAK or
-                    BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+                    BiometricManager.Authenticators.BIOMETRIC_WEAK,
             )
+            .setNegativeButtonText("Cancelar")
             .build()
 
         prompt.authenticate(promptInfo)
