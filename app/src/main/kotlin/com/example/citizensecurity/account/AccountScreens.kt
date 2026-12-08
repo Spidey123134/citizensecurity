@@ -1,5 +1,12 @@
 package com.example.citizensecurity.account
 
+import android.net.Uri
+import java.io.File
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -111,6 +118,56 @@ internal fun AccountScreen(
     var password by remember { mutableStateOf("") }
     var appliedUsername by rememberSaveable { mutableStateOf<String?>(null) }
     var showCreatedNotice by rememberSaveable { mutableStateOf(false) }
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val faceStore = remember(context) { AccountFaceStore(context) }
+    var faceStatusMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
+
+    val takeSelfieLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = tempCameraUri
+        if (success && uri != null) {
+            coroutineScope.launch {
+                if (registering) {
+                    if (username.isBlank()) {
+                        faceStatusMessage = "Escribe tu usuario primero."
+                    } else {
+                        val saved = faceStore.registerFace(username, uri, context)
+                        if (saved) {
+                            faceStatusMessage = "✅ Rostro registrado para '$username'."
+                        } else {
+                            faceStatusMessage = "❌ Error al guardar la captura facial."
+                        }
+                    }
+                } else {
+                    val matched = faceStore.findMatchingUserForFace(uri, context)
+                        ?: if (username.isNotBlank() && faceStore.verifyFace(username, uri, context)) username else null
+                    if (matched != null) {
+                        faceStatusMessage = "✅ Rostro verificado. Iniciando sesión como '$matched'..."
+                        model.authenticateBiometric(matched)
+                    } else {
+                        faceStatusMessage = "❌ Rostro no coincidente o no registrado. Regístralo al crear tu cuenta."
+                    }
+                }
+            }
+        } else {
+            faceStatusMessage = "Captura de cámara cancelada."
+        }
+    }
+
+    fun launchFaceCamera() {
+        try {
+            val file = File.createTempFile("selfie_face_", ".jpg", context.cacheDir)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.camera_capture", file)
+            tempCameraUri = uri
+            takeSelfieLauncher.launch(uri)
+        } catch (_: Exception) {
+            faceStatusMessage = "No se pudo iniciar la cámara."
+        }
+    }
 
     LaunchedEffect(createdUsername) {
         if (createdUsername != null && createdUsername != appliedUsername) {
@@ -232,12 +289,40 @@ internal fun AccountScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    if (faceStatusMessage != null) {
+                        Text(
+                            text = faceStatusMessage!!,
+                            color = if (faceStatusMessage!!.startsWith("✅")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
                     if (registering) {
+                        OutlinedButton(
+                            onClick = {
+                                if (username.isBlank()) {
+                                    faceStatusMessage = "Escribe tu usuario primero para asociarle tu rostro."
+                                } else {
+                                    launchFaceCamera()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().testTag("register_face_button"),
+                            enabled = !busy,
+                        ) {
+                            Text("📷 Capturar Rostro para Registro Facial")
+                        }
                         TextButton({ leave(onBack) }, modifier = Modifier.fillMaxWidth().testTag("login_link")) {
                             Text(stringResource(R.string.access_back_to_login))
                         }
                     } else {
-                        val context = androidx.compose.ui.platform.LocalContext.current
+                        OutlinedButton(
+                            onClick = { launchFaceCamera() },
+                            modifier = Modifier.fillMaxWidth().testTag("scan_face_button"),
+                            enabled = !busy,
+                        ) {
+                            Text("📸 Escanear Rostro con Cámara para Iniciar Sesión")
+                        }
+
                         val activity = LocalActivity.current as? androidx.fragment.app.FragmentActivity
                         var biometricError by rememberSaveable { mutableStateOf<String?>(null) }
                         val isBiometricAvailable = remember(context) { BiometricAuthManager.isBiometricAvailable(context) }
@@ -261,7 +346,7 @@ internal fun AccountScreen(
                                 modifier = Modifier.fillMaxWidth().testTag("facial_login_button"),
                                 enabled = !busy,
                             ) {
-                                Text("👤 Desbloqueo Facial / Biométrico")
+                                Text("👤 Desbloqueo Facial / Biométrico (Sistema)")
                             }
                             if (biometricError != null) {
                                 Text(
