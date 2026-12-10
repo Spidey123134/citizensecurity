@@ -1,5 +1,15 @@
 # CITIZENSECURITY
 
+## Descarga y manual de Alerta Texcoco
+
+- [Descargar la APK oficial 0.7.3 para Android](https://github.com/Spidey123134/citizensecurity/releases/download/v0.7.3-oficial/citizensecurity-0.7.3-academico.apk)
+- [Manual de instalación y usuario](docs/MANUAL_DE_USUARIO.md)
+- [Descargar el manual académico 0.7.1 en Word](https://raw.githubusercontent.com/Spidey123134/citizensecurity/main/docs/Manual-de-instalacion-y-usuario-0.7.1.docx)
+- [Proyectar la app por USB en Windows](https://github.com/Spidey123134/citizensecurity/tree/codex/demo-proyeccion/demo/proyeccion)
+
+Para la demostración local, abre **Acceso académico sin cuenta**. El manual explica cómo instalar la app, registrar un incidente y consultarlo por folio.
+
+
 ## Entrega 0.7.0 — estabilidad, ayuda y conservación de datos
 
 **Android 0.7.0 / código 32 · Release oficial publicada el 21 de octubre de 2026.** Agrupa todo el trabajo posterior a 0.6.3: fases 45–47 y el pulido de contactos. La ayuda pasa a siete temas/24 pasos; ajustar el pin conserva la lectura GPS de esa apertura; consultar el historial del mismo folio conserva la declaración preparada. Contactos conserva lo escrito al girar y ante un guardado incierto. Los mapas explican la incompatibilidad gráfica antes de crear la vista nativa.
